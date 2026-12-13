@@ -27,6 +27,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = 'Choose what you need access to.';
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors[] = 'Enter a valid email address.';
+        } elseif (in_array($permission, MEMBERSHIP_LINKLESS_PERMISSIONS, true)) {
+            // Tracking-only permission (e.g. "Send Member Emails"): there is no sign-in link to issue either
+            // way, so this form can't approve/decline anything itself. It just tells the admin someone asked,
+            // for a manual decision in Admin -> Access Control.
+            $any = membership_members_by_email($email);
+            $reqWho = $any ? trim(($any[0]['firstName'] ?? '') . ' ' . ($any[0]['lastName'] ?? '')) : '';
+            $label = $permissions[$permission];
+            membership_access_log($permission, $reqWho !== '' ? $reqWho : $email, 'Request form (' . $email . ')', 'Admin notified (no link for this permission)');
+            membership_login_record('getaccess:' . $ip, true);
+            $body = "A member requested \"$label\" access on the ETCC Membership Manager request form.\n\n" .
+                'Requested by: ' . ($reqWho !== '' ? $reqWho . ' (' . $email . ')' : $email) . "\n\n" .
+                'This permission has no sign-in link -- review and approve it in Admin -> Access Control if appropriate.';
+            if (membership_send_mail(membership_mail_recipient(), 'ETCC Membership Manager — access requested: ' . $label, $body) === true) {
+                $result = 'notified';
+            } else {
+                $errors[] = 'Could not send the request right now — please try again in a moment.';
+            }
         } else {
             // A couple can share one household email; check every roster row that uses it and grant access for
             // whichever one (if any) is actually approved -- not just whichever happened to be listed first.
@@ -72,12 +89,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// The five website permissions, as radio buttons (custom permissions added in Admin sign in nowhere, so they are not offered).
-// A previous choice (or ?permission=key in the address) stays selected.
+// The five website permissions, plus "Send Member Emails" (the one linkless permission this form offers --
+// see the MEMBERSHIP_LINKLESS_PERMISSIONS branch above, which notifies the admin instead of emailing a link).
+// Any other custom permission added in Admin signs in nowhere and has no notify path either, so it stays off
+// this list. A previous choice (or ?permission=key in the address) stays selected.
 $chosen = (string)($_POST['permission'] ?? $_GET['permission'] ?? '');
 $radios = '';
 $i = 0;
-foreach (['website_login', 'carshow', 'sam', 'vettefest', 'all_sites'] as $key) {
+foreach (['website_login', 'carshow', 'sam', 'vettefest', 'all_sites', 'send_emails'] as $key) {
     if (!isset($permissions[$key])) continue;
     $i++;
     $radios .= '<label style="display:flex;align-items:center;gap:8px;font-weight:400;margin:6px 0;cursor:pointer">' .
@@ -87,6 +106,8 @@ foreach (['website_login', 'carshow', 'sam', 'vettefest', 'all_sites'] as $key) 
 
 if ($result === 'sent') {
     $html = '<p class="success">Check your email for a sign-in link.</p>';
+} elseif ($result === 'notified') {
+    $html = '<p class="success">Your request has been sent to the club administrator for review.</p>';
 } elseif ($result === 'declined') {
     $html = '<div class="errors"><p style="margin:0">Permission not approved.</p></div>' .
         '<p style="text-align:center">This email address is not on the approved list for this permission. ' .
