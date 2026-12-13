@@ -1,6 +1,6 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-13 (third session, end of session) — reworked Send Member Emails to be Admin-only: removed the tracking-only "Send Member Emails" permission entirely, moved the feature off its own tab into a collapsible section on the Admin page (Admin -> Email -> "Send member emails"), moved "Not Logged In" from Admin into Reports, replaced the member checkbox table with an alphabetical multi-select, and BCC'd the club mailbox on every send. Checkpointed (live v2026.12.13.11.45, checkpoint `d8ebaf1`).
+**Last updated:** 2026-12-13 (fourth session, end of session) — reworded the insurance waiver job's email: a found-but-unattached PDF is now described as "found" rather than "waiting for review" (less confusing, since it isn't an action item). Checkpointed (live v2026.12.13.12.56, checkpoint `370059b`).
 
 ## What this is
 
@@ -22,6 +22,24 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-13 (fourth session) — Waiver job email wording fix
+
+Short follow-up session, same day: the owner flagged the insurance-waiver job-result email as
+confusing (screenshot showed "1 new waiver PDF is waiting for review... any not attached are
+listed below" — "waiting for review" reads like an action item, but an unattached PDF has nothing
+to review yet, it's just sitting on the club computer).
+
+- Changed the line built in `lib.php`'s waiver job (`$review` variable, inside the function that
+  assembles the job-result email body) from "N new waiver PDF(s) {is/are} waiting for review." to
+  "N new waiver PDF(s) found." — same singular/plural handling, same trailing sentence about where
+  the PDFs are saved and how they're matched.
+- Tested (94/94), `php -l` clean, built (`2026.12.13.12.56`), deployed, committed (`84653c8`), then
+  ran the full `/ETCCMMAll` checkpoint (rebuild + redeploy + commit `370059b`) and this
+  PROJECT_STATUS.md update, both pushed.
+- `_smoke4/` leftover scratch directory from a prior session is still present at the repo root
+  (could not be deleted by the agent — blocked by a safety check); still an open item for the owner
+  to remove manually if desired.
 
 ### 2026-12-13 (third session) — Send Member Emails made Admin-only; menu cleanup
 
