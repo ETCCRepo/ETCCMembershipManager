@@ -1092,18 +1092,13 @@
   function emailableMembers() {
     return filteredPool().filter(function (m) { return String(m.email || "").trim() !== ""; });
   }
-  function buildEmailsView() {
-    var view = el("div", { class: "view" });
-    if (!state.dev.unlocked) {
-      var unlock = el("button", { class: "btn primary", type: "button" }, ["Go to Admin"]);
-      unlock.addEventListener("click", function () { selectTab("developer"); });
-      view.appendChild(el("div", { class: "panel empty-state" }, [
-        el("p", { text: "Sending email to members needs the Admin menu unlocked first." }), unlock
-      ]));
-      return view;
-    }
+  // Builds the Send Member Emails panels (template picker, preview, attachment, member picker, send button).
+  // Used both by the standalone Emails tab (kept for a direct link, but no longer in the menu) and by the
+  // Admin page's "Send member emails" collapsible section -- both require state.dev.unlocked already.
+  function buildEmailsContent() {
+    var out = [];
     var tpl = emailsTemplate();
-    if (!tpl) { view.appendChild(el("div", { class: "panel empty-state", text: "No email templates are set up." })); return view; }
+    if (!tpl) { out.push(el("div", { class: "panel empty-state", text: "No email templates are set up." })); return out; }
     var e = state.emails;
 
     // Template picker (one for now; more templates just add rows to lib.php membership_email_templates()).
@@ -1112,7 +1107,7 @@
       return el("option", { value: t.key, selected: t.key === e.template ? "selected" : null }, [t.label]);
     }));
     templateSel.addEventListener("change", function () { e.template = templateSel.value; renderViews(); });
-    view.appendChild(el("div", { class: "panel" }, [el("label", { class: "ctl stack" }, ["Email", templateSel])]));
+    out.push(el("div", { class: "panel" }, [el("label", { class: "ctl stack" }, ["Email", templateSel])]));
 
     // Preview: the subject/body as the first selected (or first filtered) member would actually receive it.
     var selectedNumbers = Object.keys(e.selected).filter(function (k) { return e.selected[k]; });
@@ -1126,7 +1121,7 @@
     if (tpl.attachmentName) {
       attachRow.push(el("a", { href: "email-attachment-view.php?template=" + encodeURIComponent(tpl.key), target: "_blank", rel: "noopener", class: "hint", text: " View attachment ↗" }));
     }
-    view.appendChild(el("div", { class: "panel" }, [
+    out.push(el("div", { class: "panel" }, [
       el("h3", { text: "Preview" + (sampleMember ? " — as " + (sampleMember.firstName || "") + " " + (sampleMember.lastName || "") + " would see it" : "") }),
       el("div", { class: "hint", text: "Subject: " + filled.subject }),
       el("pre", { class: "email-preview", text: previewBody }),
@@ -1159,7 +1154,7 @@
         .catch(function () { window.alert("Could not reach the server."); });
     });
     var viewBtn = el("a", { class: "btn", href: "email-attachment-view.php?template=" + encodeURIComponent(tpl.key), target: "_blank", rel: "noopener", style: tpl.attachmentName ? "" : "display:none" }, ["View current"]);
-    view.appendChild(el("div", { class: "panel" }, [
+    out.push(el("div", { class: "panel" }, [
       el("h3", { text: "Attachment" }),
       el("div", { class: "toolbar" }, [fileInput, upBtn, clearBtn, viewBtn, attMsg])
     ]));
@@ -1169,7 +1164,7 @@
     var countEl = el("span", { class: "count" });
     var selAllBtn = el("button", { class: "btn", type: "button" }, ["Select all shown"]);
     var selNoneBtn = el("button", { class: "btn", type: "button" }, ["Clear selection"]);
-    view.appendChild(el("div", { class: "toolbar" }, [search, countEl, el("span", { class: "spacer" }), selAllBtn, selNoneBtn]));
+    out.push(el("div", { class: "toolbar" }, [search, countEl, el("span", { class: "spacer" }), selAllBtn, selNoneBtn]));
     var tbody = el("tbody");
     var table = el("table", { class: "grid" }, [
       el("thead", {}, [el("tr", {}, [el("th", {}), el("th", { text: "Name" }), el("th", { text: "Member #" }), el("th", { text: "Email" }), el("th", { text: "Status" })])]),
@@ -1194,7 +1189,7 @@
     selAllBtn.addEventListener("click", function () { shown.forEach(function (m) { e.selected[String(m.memberNumber)] = true; }); renderViews(); });
     selNoneBtn.addEventListener("click", function () { e.selected = {}; renderViews(); });
     renderRows();
-    view.appendChild(el("div", { class: "tablewrap" }, [table]));
+    out.push(el("div", { class: "tablewrap" }, [table]));
 
     // Send.
     var sendBtn = el("button", { class: "btn primary", type: "button", disabled: (!selectedNumbers.length || e.sending) ? "disabled" : null }, [e.sending ? "Sending…" : "Send to " + selectedNumbers.length + " member" + (selectedNumbers.length === 1 ? "" : "s")]);
@@ -1210,7 +1205,23 @@
         renderViews();
       }).catch(function () { e.sending = false; e.error = "Could not reach the server. Nothing was sent."; renderViews(); });
     });
-    view.appendChild(el("div", { class: "panel" }, [sendBtn, status]));
+    out.push(el("div", { class: "panel" }, [sendBtn, status]));
+    return out;
+  }
+
+  // Standalone Emails tab -- no longer in the menu (moved into the Admin page as a section instead), kept
+  // only so selectTab("emails") still works if something links to it directly.
+  function buildEmailsView() {
+    var view = el("div", { class: "view" });
+    if (!state.dev.unlocked) {
+      var unlock = el("button", { class: "btn primary", type: "button" }, ["Go to Admin"]);
+      unlock.addEventListener("click", function () { selectTab("developer"); });
+      view.appendChild(el("div", { class: "panel empty-state" }, [
+        el("p", { text: "Sending email to members needs the Admin menu unlocked first." }), unlock
+      ]));
+      return view;
+    }
+    buildEmailsContent().forEach(function (p) { view.appendChild(p); });
     return view;
   }
 
@@ -2801,12 +2812,18 @@
     ]), "email-log")]));
     adminSec.emaillog = makeCollapsible(elBox, "dev:emaillog");
 
+    // Send member emails: moved here from its own tab -- sending is Admin-only, so it lives with the rest
+    // of Admin instead of its own nav entry. Same panels as before (template, preview, attachment, picker, send).
+    var semBox = el("div", { class: "panel pw-form wide xwide" }, [el("h3", { text: "Send member emails" })]);
+    buildEmailsContent().forEach(function (p) { semBox.appendChild(p); });
+    adminSec.sendEmails = makeCollapsible(semBox, "dev:send-emails");
+
     adminSec.system = makeCollapsible(el("div", { class: "panel" }, [el("h3", { text: "System check" }), el("div", { id: "devSystem" })]), "dev:system");
     // The sections are shown grouped by job, not in the order they are built above.
     [["Membership data", [adminSec.importMembers, adminSec.sync, adminSec.newPc, adminSec.renewal]],
       ["Members and programs", [adminSec.access, adminSec.reeder]],
       ["Jobs", [adminSec.dashmail, adminSec.membmail, adminSec.waivers]],
-      ["Email", [adminSec.emaillog, adminSec.mail]],
+      ["Email", [adminSec.sendEmails, adminSec.emaillog, adminSec.mail]],
       ["Passwords and system", [adminSec.sitePw, adminSec.adminPw, adminSec.system]]].forEach(function (g) {
       view.appendChild(el("h3", { class: "dev-group", text: g[0] }));
       g[1].forEach(function (panel) { view.appendChild(panel); });
