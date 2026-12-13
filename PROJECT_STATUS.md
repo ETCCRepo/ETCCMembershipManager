@@ -1,6 +1,6 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-13 (end of session) — added a Maps tab (dot/heat/cluster views of where members live, ZIP-centroid only) and checkpointed (live v2026.12.13.07.04, checkpoint `d140de2`).
+**Last updated:** 2026-12-13 (later session, end of session) — added an Emails tab (send a fixed waiver-request template, with attachment and HTML signature+logo, to picked members), reorganized the growing tab bar into grouped dropdowns, and added a tracking-only "Send Member Emails" permission. Checkpointed (live v2026.12.13.11.13, checkpoint `c85c71f`).
 
 ## What this is
 
@@ -22,6 +22,70 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-13 (later session) — Emails tab, HTML signature, tab-bar reorg, linkless permission
+
+- **What shipped:** a new **Emails** tab — pick members (search + checkboxes, email-on-file only) from the
+  current filtered pool and send a fixed-wording template. The first (and so far only) template is a request
+  to sign and return the Liability Waiver Form, sent from the site's configured mailbox
+  (`$SMTP_FROM`/`$SMTP_USER` in secrets.php, currently `etccwebsite.membership@gmail.com`), with the actual
+  waiver form PDF attached (`App/assets/liability-waiver-form.pdf`, sourced from
+  `Z:\Backup\ETCC\Document Library\Public\Forms\ETCCMembershipRenewalV3.pdf`).
+- **Templates live in code, not a database:** `lib.php` `membership_email_templates()` is the one place to add
+  a new one (key, label, subject, body with a `{FirstName}` placeholder, optional bundled default attachment
+  filename). `App/src/emails.js` (`fillTemplate`, unit-tested) mirrors the server's `membership_email_fill_template`
+  so the client-side preview matches exactly what gets sent — keep the two in sync if the wording logic changes.
+- **Attachment is admin-replaceable at runtime:** an admin can upload a replacement file from the Emails tab
+  (capped 6 MB) without a redeploy, since the real-world paperwork changes; stored under
+  `App/deploy/data/email-attachments/` (outside git, like the rest of `data/`), with
+  `membership_email_resolve_attachment()` always preferring the upload over the bundled default. A
+  **"View attachment"** link (new `App/deploy/email-attachment-view.php`, gated like `waiver-view.php` — must
+  be signed in with Admin unlocked) opens whichever file would actually be sent, before sending it.
+- **Email signature:** every member email (not just this template) now ends with a text+HTML signature (Alvin
+  Crown / ETCC Membership Coordinator / email / website), with the real club logo inlined
+  (`App/assets/email-signature-logo.png`, sourced from
+  `Z:\Backup\ETCC\Images\ETCC-Logo-Name-Badge-png.png`). New `mailer.php` builder
+  `membership_mail_build_signed($text, $html, $images, $attachments)` combines the HTML+inline-image part
+  (reusing `membership_mail_build_related`) with real (non-inline) attachments in one multipart/mixed message.
+  `lib.php` `membership_email_compose($tpl, $member, $logoCid)` is the one function that builds
+  subject/text/html together; `membership_email_signature_logo_path()` gracefully omits the `<img>` if that
+  file is ever missing (it isn't, now). **Confirmed working on a real sent Gmail message** (owner-provided
+  screenshot) before the logo was added, then again (implicitly) after.
+- **New tracking-only permission, "Send Member Emails" (`send_emails`):** added to
+  `MEMBERSHIP_BUILTIN_PERMISSIONS` in `lib.php` so Access Control can record who's approved to ask for emails
+  to be sent — but it is deliberately **linkless**: it has no personal sign-in link, unlike
+  `website_login`/`carshow`/`sam`/`vettefest`/`all_sites`. `MEMBERSHIP_LINKLESS_PERMISSIONS` (lib.php) lists it;
+  `developer.php`'s `access_create`/`access_resend` refuse to make a link for anything in that list. Actually
+  *sending* member email still requires the Admin password to be unlocked (same gate as Access Control) — this
+  permission is record-keeping only, not an alternate login path. This was a deliberate, explicitly-confirmed
+  design choice to avoid recreating the "backdoor" pattern the owner asked for and was refused earlier in the
+  parent session (see CLAUDE.md's "no password backdoor" rule) — **do not** wire this permission (or any other
+  custom one) into a sign-in flow without the owner explicitly re-opening that question.
+  `App/deploy/get-access.php` (the public self-service "Request Access" form) now offers it too, but its POST
+  handler special-cases `MEMBERSHIP_LINKLESS_PERMISSIONS`: instead of trying (and failing) to email a sign-in
+  link, it emails the admin mailbox that someone requested it, for manual approval in Admin -> Access Control.
+- **Tab bar reorganized:** nine tabs had gotten unwieldy. First pass was 3 tabs + a flat "More" dropdown for
+  the rest — the owner didn't like that hybrid look. Current (and kept) design: **Dashboard** stays its own
+  tab; everything else is grouped into **Membership ▾** (Members/Maps/Emails/Reeder Rewards), **Reports ▾**
+  (Renewals/Monthly Meeting), **Admin ▾** (Access Control/Not Logged In). Each dropdown shows its open tab's
+  name in place of the group label, so the open tab is always named somewhere in the bar
+  (`buildTabs()` in `App/src/app.js`, `.tab-group` CSS in `App/src/styles.css`).
+- **Tested:** 94/94 Node tests pass (added coverage for `emails.js`'s `fillTemplate`/`signatureText`), `php -l`
+  clean on every changed PHP file, and the Emails tab was smoke-tested end-to-end in the built-in browser
+  against a **mocked** `developer.php` (no real backend) — this caught and fixed a real bug where the
+  send/upload/clear handlers called `applyDev(j, true)` but never `renderViews()`, so the UI froze on
+  "Sending…"/stale state after every server round trip (`applyDev` only auto-renders when `state.tab ===
+  "developer"`). Fixed by adding an explicit `renderViews()` after each handler's `applyDev` call.
+- **Checkpointed and deployed:** live **v2026.12.13.11.13**, checkpoint commit `c85c71f`. This session's other
+  commits, in order: `c783928` (Emails tab), `6218aa8` (View attachment link), `5911bf4` (signature + tab-bar
+  v1), `1c93f09` (logo), `8f2d934` (grouped-dropdown tab bar v2), `4a39dd8` (access-request form). All pushed
+  to `main` cleanly this time — **no `gh auth token` workaround was needed**, unlike earlier in the parent
+  session; worth checking next session whether the credential split-brain (BWERepo vs ETCCRepo) is actually
+  fixed now or just didn't come up.
+- **Open/known gaps:** only one email template exists so far (the waiver request); the system is built to add
+  more (`membership_email_templates()`) but nothing else has been asked for. The uploaded-attachment and
+  signature-logo paths were both smoke-tested via a mocked fetch/local file, not a full real send with a
+  logo+attachment together — worth a real test send next time the Emails tab is touched, if not already done.
 
 ### 2026-12-13 — Maps tab (dot / heat / cluster maps of where members live)
 - **What shipped:** a new **Maps** tab (between Members and Reeder Rewards) with three view buttons — Dot map, Heat map, Cluster map — plotting the current filtered pool (same Members-tab filters, same Show members/households/both picker as every other tab). Uses [Leaflet](https://leafletjs.com/) 1.9.4 + `leaflet.heat` + `leaflet.markercluster`, all **vendored locally** into `App/deploy/maps/` (not CDN-loaded) and served same-origin.
