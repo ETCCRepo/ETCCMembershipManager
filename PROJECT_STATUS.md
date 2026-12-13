@@ -1,6 +1,6 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-13 (later session, end of session) — added an Emails tab (send a fixed waiver-request template, with attachment and HTML signature+logo, to picked members), reorganized the growing tab bar into grouped dropdowns, and added a tracking-only "Send Member Emails" permission. Checkpointed (live v2026.12.13.11.13, checkpoint `c85c71f`).
+**Last updated:** 2026-12-13 (third session, end of session) — reworked Send Member Emails to be Admin-only: removed the tracking-only "Send Member Emails" permission entirely, moved the feature off its own tab into a collapsible section on the Admin page (Admin -> Email -> "Send member emails"), moved "Not Logged In" from Admin into Reports, replaced the member checkbox table with an alphabetical multi-select, and BCC'd the club mailbox on every send. Checkpointed (live v2026.12.13.11.45, checkpoint `d8ebaf1`).
 
 ## What this is
 
@@ -22,6 +22,52 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-13 (third session) — Send Member Emails made Admin-only; menu cleanup
+
+Follow-on to the session just below, same day: the owner asked to simplify back down once the
+tracking-permission design proved more than was needed.
+
+- **Permission removed entirely:** the "Send Member Emails" tracking permission (`send_emails`) added in
+  the prior session is gone -- removed from `MEMBERSHIP_BUILTIN_PERMISSIONS` in `lib.php`, along with the
+  `MEMBERSHIP_LINKLESS_PERMISSIONS` concept and its guards in `developer.php`'s `access_create`/`access_resend`,
+  and its option on the public `get-access.php` self-service form (that form is back to exactly the five
+  website permissions it always had). Only the Admin password gates sending now -- same
+  `membership_dev_unlocked()` check as every other Developer action, nothing new.
+- **Moved off its own tab, into the Admin page:** "Emails" is no longer a nav entry at all (not under
+  Membership, not under Admin -- tried both, owner didn't want either). The whole feature is now one
+  collapsible section, **Admin -> Email -> "Send member emails"**, next to Email log and Recovery email.
+  `App/src/app.js`: the panel-building code was split out of `buildEmailsView()` into
+  `buildEmailsContent()` (returns an array of panels: template picker, preview, attachment management,
+  member picker, send button) so it can be reused -- `buildDeveloperView()` wraps it in one `panel` titled
+  "Send member emails" and adds it to the `Email` group; `buildEmailsView()` (the old standalone route) is
+  kept only so a direct link/selectTab("emails") still works, though nothing in the UI points to it anymore.
+- **"Not Logged In" moved from Admin to Reports:** `buildTabs()`'s `groups` array now has
+  `Reports: [renewals, meeting, notloggedin]` and `Admin: [access]` (just Access Control) -- Admin had
+  become a catch-all; this was a plain nav reshuffle, no code behind the tab changed.
+- **Member picker redesigned:** the search+checkbox table was replaced with one native `<select multiple>`
+  list (`.email-member-list` in `styles.css`), sorted alphabetically by last name, still filtered by the
+  same search box and still restricted to members with an email on file. Ctrl/cmd-click or shift-click
+  picks several. "Select all shown"/"Clear selection" still work against whatever the search currently
+  shows.
+- **BCC added:** every Send Member Emails send now BCCs `etccwebsite.membership@gmail.com` (one extra
+  argument to the existing `membership_send_mail()` call in `developer.php`'s `send_member_email` action)
+  so there's a record of what went out in the mailbox members reply to.
+- **Tested:** 94/94 Node tests pass throughout (no new coverage needed -- nothing changed in `src/*.js`
+  logic, only `app.js` DOM wiring and PHP), `php -l` clean on every changed PHP file, and the Admin-page
+  section + multi-select were both smoke-tested in the built-in browser against a mocked `developer.php`
+  (confirmed the section expands correctly under Admin -> Email, and the member list renders as a
+  `combobox` with alphabetical options and the right empty-state message).
+- **Checkpointed and deployed:** live **v2026.12.13.11.45**, checkpoint commit `d8ebaf1`. Individual
+  commits this session, in order: `44ceeda` (admin-only redesign + permission removal), `18d01e1` (BCC),
+  `68938db` (hide Emails from menu -- an intermediate step before the Admin-page-section redesign below),
+  `9591634` (move into Admin page as a section), `d7b2938` (move Not Logged In to Reports), `da3efe7`
+  (multi-select picker), `d8ebaf1` (checkpoint). All pushed to `main`.
+- **Open/known gaps:** same as the prior session's writeup below -- only one template exists
+  (`waiver_request`); a real test send with both the uploaded-attachment and signature-logo paths together
+  hasn't been done, only mocked. The leftover scratch folder `_smoke4` (used for this session's smoke
+  tests) could not be auto-deleted by the agent (blocked by a safety check on removing a workspace-adjacent
+  directory) -- it's outside `App/` and harmless, but the owner may want to delete it manually.
 
 ### 2026-12-13 (later session) — Emails tab, HTML signature, tab-bar reorg, linkless permission
 
