@@ -1159,37 +1159,42 @@
       el("div", { class: "toolbar" }, [fileInput, upBtn, clearBtn, viewBtn, attMsg])
     ]));
 
-    // Member picker: search + checkboxes over the same filters as the Members tab, email-on-file only.
+    // Member picker: one alphabetical multi-select list (ctrl/cmd-click or shift-click to pick several),
+    // email-on-file only, filterable by the same search as the Members tab.
     var search = el("input", { type: "search", placeholder: "Search name, number, email, city…", value: e.search, "aria-label": "Search members" });
     var countEl = el("span", { class: "count" });
     var selAllBtn = el("button", { class: "btn", type: "button" }, ["Select all shown"]);
     var selNoneBtn = el("button", { class: "btn", type: "button" }, ["Clear selection"]);
     out.push(el("div", { class: "toolbar" }, [search, countEl, el("span", { class: "spacer" }), selAllBtn, selNoneBtn]));
-    var tbody = el("tbody");
-    var table = el("table", { class: "grid" }, [
-      el("thead", {}, [el("tr", {}, [el("th", {}), el("th", { text: "Name" }), el("th", { text: "Member #" }), el("th", { text: "Email" }), el("th", { text: "Status" })])]),
-      tbody
-    ]);
+    var listSel = el("select", { multiple: "multiple", size: "14", class: "email-member-list", "aria-label": "Select members" });
     var shown = [];
     function renderRows() {
-      shown = L.searchMembers(pool, e.search);
-      tbody.innerHTML = "";
+      shown = L.searchMembers(pool, e.search).slice().sort(function (a, b) {
+        var an = (a.lastName || "") + " " + (a.firstName || ""), bn = (b.lastName || "") + " " + (b.firstName || "");
+        return an.localeCompare(bn);
+      });
+      listSel.innerHTML = "";
       shown.forEach(function (m) {
         var mn = String(m.memberNumber);
-        var cb = el("input", { type: "checkbox", "aria-label": "Select " + (m.firstName || "") + " " + (m.lastName || "") });
-        cb.checked = !!e.selected[mn];
-        cb.addEventListener("change", function () { if (cb.checked) e.selected[mn] = true; else delete e.selected[mn]; renderViews(); });
-        var tr = el("tr", {}, [el("td", {}, [cb]), el("td", { text: (m.firstName || "") + " " + (m.lastName || "") }), el("td", { text: mn }), el("td", { text: m.email || "" }), el("td", { text: m.status || "" })]);
-        tbody.appendChild(tr);
+        var op = el("option", { value: mn, text: (m.lastName || "") + ", " + (m.firstName || "") + " (" + (m.email || "") + ")" });
+        if (e.selected[mn]) op.selected = true;
+        listSel.appendChild(op);
       });
-      if (!shown.length) tbody.appendChild(el("tr", {}, [el("td", { colspan: "5", class: "empty-state", text: "No members with an email on file match." })]));
+      if (!shown.length) listSel.appendChild(el("option", { disabled: "disabled", text: "No members with an email on file match." }));
       countEl.textContent = selectedNumbers.length + " selected, " + shown.length + " shown (" + pool.length + " have an email on file)";
     }
+    listSel.addEventListener("change", function () {
+      Array.prototype.forEach.call(listSel.options, function (op) {
+        if (op.disabled) return;
+        if (op.selected) e.selected[op.value] = true; else delete e.selected[op.value];
+      });
+      renderViews();
+    });
     search.addEventListener("input", function () { e.search = search.value; renderRows(); });
     selAllBtn.addEventListener("click", function () { shown.forEach(function (m) { e.selected[String(m.memberNumber)] = true; }); renderViews(); });
     selNoneBtn.addEventListener("click", function () { e.selected = {}; renderViews(); });
     renderRows();
-    out.push(el("div", { class: "tablewrap" }, [table]));
+    out.push(el("div", {}, [listSel]));
 
     // Send.
     var sendBtn = el("button", { class: "btn primary", type: "button", disabled: (!selectedNumbers.length || e.sending) ? "disabled" : null }, [e.sending ? "Sending…" : "Send to " + selectedNumbers.length + " member" + (selectedNumbers.length === 1 ? "" : "s")]);
