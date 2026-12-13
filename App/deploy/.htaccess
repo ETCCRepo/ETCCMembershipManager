@@ -3,9 +3,14 @@ Options -Indexes
 
 # Same policy as the CarShow app: the whole app is one self-contained HTML
 # file (inline <script>/<style>, data: URI images), so nothing external is
-# needed.
+# needed. The one exception is the Maps tab: it loads vendored (same-origin)
+# Leaflet JS/CSS from maps/, so script-src/style-src stay 'self' — but map
+# *tiles* are images that must come from OpenStreetMap's tile server, so
+# img-src alone is widened to allow that one host. No member data is ever
+# sent to it (tile requests carry only a map-tile x/y/z, nothing about a
+# member).
 <IfModule mod_headers.c>
-  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'"
 </IfModule>
 
 # members-data.json holds member PII, the import log and login-attempts.json — never served

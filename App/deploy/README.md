@@ -169,7 +169,9 @@ Use the ClubExpress **Additional Member Data** report CSV. Open **Import**, choo
   endpoints check the session and (for writes) a CSRF token. CSV exports neutralize spreadsheet
   formulas (`=`, `+`, `-`, `@`). All member text is rendered with `textContent`.
 - No raw CSV is stored on the server; no member data is in the repo, fixtures, logs, or the built bundle.
-- Nothing is sent to third parties; the page loads no external scripts, fonts or images.
+- Nothing is sent to third parties, with one narrow exception: the Maps tab loads map tile *images*
+  from OpenStreetMap's tile server (no member data in that request, just a tile x/y/z) — see "Maps tab" below.
+  Every script and stylesheet the app uses, including Leaflet, is vendored and served from this site.
 
 
 
@@ -397,3 +399,30 @@ Four built-in permissions, one per club website: **Membership Manager** (`websit
 **All Websites** (`all_sites`, added 2026-12-06): one link that signs in to each of the four sites (Membership Manager, and read-only on Car Show, SAM, Vette Fest). `membership_access_check($token, $site)` accepts an `all_sites` link for any of the four (`MEMBERSHIP_ALL_SITE_KEYS`); emails and Create link list all four addresses (`membership_link_text`, `membership_permission_site_urls`). Revoking the member's All Websites approval ends it everywhere.
 
 **Waiver result email links (2026-12-06):** waiver PDFs are NOT uploaded to the website (owner's decision: they hold personal details); they stay in the insurance waiver folder on the club PC. The result email links each found email (and each not-yet-matched form's name) to `waiver-view.php?e=` (Admin unlocked required; shows sender, subject, text and the PDF names), and members who had a waiver to their ClubExpress profile (page 511, needs the member id the upload step now saves in the manifest, so only waivers verified from now on get a profile link). `lib-extra.php` holds these helpers and the access history (lib.php is kept under ~145 KB: the host's FTP failed uploading it at ~147 KB).
+
+## Maps tab (2026-12-13)
+
+Plots the current filtered pool (Members tab filters + the Show members/households picker both
+apply) three ways — **Dot map** (one circle per ZIP, sized by count), **Heat map** (density), **Cluster
+map** (markers that merge/split as you zoom) — using [Leaflet](https://leafletjs.com/) 1.9.4 plus its
+`leaflet.heat` and `leaflet.markercluster` plugins.
+
+- **Precision:** members are plotted at their **ZIP code's centroid**, never a street address. The
+  lookup table (`deploy/maps/zip-centroids.txt`, "ZIP,LAT,LNG" per line, ~34k rows) comes from the US
+  Census Bureau's public-domain 2024 Gazetteer ZCTA file — free, no API key, no usage limits, no
+  external service sees a member's address. A member with no ZIP, or a ZIP that isn't a Census ZCTA
+  (common for PO-box-only ZIPs), is left off the map; the status line under the mode buttons reports
+  how many were plotted vs. skipped.
+- **Nothing external except map tiles:** Leaflet and both plugins are vendored into `deploy/maps/`
+  (not loaded from a CDN) and served same-origin, matching this app's "nothing external" policy. The
+  one necessary exception is the map *tile images* themselves, fetched from
+  `https://tile.openstreetmap.org` — the CSP's `img-src` allows only that one host; `script-src` and
+  `connect-src` are untouched. A tile request carries only an x/y/z tile coordinate, never anything
+  about a member.
+- **Pure logic in `src/maps.js`** (unit-tested in `test/run-tests.js`): `parseZipCentroids` (parses the
+  lookup table), `pointsForRows`/`aggregateByZip` (geocodes a pool and counts members per ZIP). All
+  Leaflet/DOM wiring lives in `src/app.js`'s Maps tab section and is lazy — the vendored JS/CSS and the
+  ZIP table are only fetched the first time the tab is opened, then cached for the session.
+- **Deploying:** `deploy/ftp-deploy.sh` creates the `maps/` folder on the server (harmlessly if it
+  already exists) and uploads its files there; nothing in `maps/` is member data, so it deploys like
+  any other code file.

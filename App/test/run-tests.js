@@ -648,5 +648,24 @@ test("waiver forms are matched to a household by file name only when one member 
   assert.strictEqual(A.parseFormName("2026-12-05 Kesterson WB Waiver 2027.pdf").initial, "w");
 });
 
+test("Maps tab: ZIP centroids parse, members geocode to their ZIP's centroid, and ZIPs aggregate into counts", function () {
+  var M = require("../src/maps.js");
+  var idx = M.parseZipCentroids("37901,35.9606,-83.9207\n37902,35.9700,-83.9100\nbad line\n");
+  eq(Object.keys(idx).length, 2);
+  assert.deepStrictEqual(idx["37901"], [35.9606, -83.9207]);
+
+  var rows = [{ zip: "37901" }, { zip: "37901-1234" }, { zip: "37902" }, { zip: "00000" }, { zip: "" }];
+  var r = M.pointsForRows(rows, idx);
+  eq(r.points.length, 3);
+  eq(r.unresolved, 2);
+  eq(M.zip5("37901-1234"), "37901");
+
+  var agg = M.aggregateByZip(r.points);
+  eq(agg.length, 2);
+  eq(agg[0].zip, "37901");
+  eq(agg[0].count, 2);
+  eq(agg[1].count, 1);
+});
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

@@ -108,5 +108,14 @@ upload "reeder-logo.jpg"
 upload "job-fixes.json"
 upload ".htaccess"
 
+# Maps tab assets: vendored Leaflet + plugins (no CDN, matches this app's "nothing external
+# needed" policy) and the public-domain US Census ZIP centroid table. Static, non-secret, code-like
+# files — same handling as the rest of this list, just one directory down. "maps" may already exist
+# on the server (MKD then fails harmlessly), so its error is swallowed.
+curl -sS --netrc-file "$NETRC" --ftp-ssl -k -Q "-MKD maps" "$BASE/" -m 30 -o /dev/null 2>&1 || true
+for f in leaflet.js leaflet.css leaflet-heat.js leaflet-markercluster.js MarkerCluster.css MarkerCluster.Default.css marker-icon.png marker-icon-2x.png marker-shadow.png zip-centroids.txt; do
+  upload "maps/$f" "$DIR/maps/$f"
+done
+
 echo "--- Final listing ---"
 curl -sS --netrc-file "$NETRC" --ftp-ssl -k --ftp-pasv "$BASE/" -m 20

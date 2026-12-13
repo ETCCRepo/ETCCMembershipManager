@@ -22,6 +22,7 @@ var scripts = [
   read("src/csvimport.js"),
   read("src/reports.js"),
   read("src/charts.js"),
+  read("src/maps.js"),
   read("src/app.js")
 ].map(safeJs);
 

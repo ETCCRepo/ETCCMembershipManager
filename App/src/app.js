@@ -172,7 +172,7 @@
     var banner = dataBanner();
     if (banner) app.appendChild(banner);
     var view = state.tab === "members" ? buildMembersView() :
-      state.tab === "developer" ? buildDeveloperView() : state.tab === "reeder" ? buildReederView() : state.tab === "access" ? buildAccessView() : state.tab === "notloggedin" ? buildNotLoggedInView() : state.tab === "renewals" ? buildRenewalsView() : state.tab === "meeting" ? buildMeetingView() : buildDashboardView();
+      state.tab === "developer" ? buildDeveloperView() : state.tab === "reeder" ? buildReederView() : state.tab === "access" ? buildAccessView() : state.tab === "notloggedin" ? buildNotLoggedInView() : state.tab === "renewals" ? buildRenewalsView() : state.tab === "meeting" ? buildMeetingView() : state.tab === "maps" ? buildMapsView() : buildDashboardView();
     if (state.secKeys.length >= 5) view.insertBefore(sectionControls(), view.firstChild);
     app.appendChild(view);
     renderListModal();
@@ -180,7 +180,7 @@
     renderChartPage();
   }
   function buildTabs() {
-    var tabs = [["dashboard", "Dashboard"], ["renewals", "Renewals"], ["meeting", "Monthly Meeting"], ["members", "Members"], ["reeder", "Reeder Rewards"], ["access", "Access Control"], ["notloggedin", "Not Logged In"]];
+    var tabs = [["dashboard", "Dashboard"], ["renewals", "Renewals"], ["meeting", "Monthly Meeting"], ["members", "Members"], ["maps", "Maps"], ["reeder", "Reeder Rewards"], ["access", "Access Control"], ["notloggedin", "Not Logged In"]];
     var bar = el("div", { class: "tabs no-print", role: "tablist" }, tabs.map(function (t) {
       var d = el("div", { class: "tab" + (state.tab === t[0] ? " active" : ""), text: t[1], role: "tab", tabindex: "0" });
       d.addEventListener("click", function () { selectTab(t[0]); });
@@ -980,6 +980,81 @@
     var em = el("button", { class: "btn", type: "button" }, ["✉ Email"]);
     em.addEventListener("click", function () { emailReport(which); });
     return [pr, ex, em];
+  }
+
+  // ---------- Maps tab ----------
+  // Plots the current filtered pool (Members tab filters + the Show members/households picker apply here too) on a map,
+  // one of three ways: Heat, Dot or Cluster. Members are placed at their ZIP code's centroid (maps/zip-centroids.txt, the
+  // US Census Bureau's public Gazetteer ZCTA file) — never at a street address — and the map never sends a member's name
+  // or address anywhere; only aggregate ZIP-level points reach the (same-origin, vendored) Leaflet library and the
+  // OpenStreetMap tile server named in the CSP. Leaflet/plugin assets and the ZIP table are fetched once, lazily, the
+  // first time this tab is opened, and cached for the rest of the session.
+  var mapAssets = null; // cached promise: resolves to { L: window.L, zipIndex: {...} }
+  var leafletMap = null, leafletLayer = null; // the live map instance; torn down and rebuilt each time this view mounts,
+  // since renderViews() replaces the whole DOM tree on every tab switch / filter change.
+  function loadMapAssets() {
+    if (mapAssets) return mapAssets;
+    function css(href) { if (!document.querySelector('link[href="' + href + '"]')) document.head.appendChild(el("link", { rel: "stylesheet", href: href })); }
+    function js(src) { return new Promise(function (resolve, reject) { var s = document.createElement("script"); s.src = src; s.onload = resolve; s.onerror = function () { reject(new Error("Failed to load " + src)); }; document.body.appendChild(s); }); }
+    css("maps/leaflet.css"); css("maps/MarkerCluster.css"); css("maps/MarkerCluster.Default.css");
+    mapAssets = js("maps/leaflet.js")
+      .then(function () { return js("maps/leaflet-heat.js"); })
+      .then(function () { return js("maps/leaflet-markercluster.js"); })
+      .then(function () {
+        window.L.Icon.Default.mergeOptions({ iconRetinaUrl: "maps/marker-icon-2x.png", iconUrl: "maps/marker-icon.png", shadowUrl: "maps/marker-shadow.png" });
+        return fetch("maps/zip-centroids.txt").then(function (r) { return r.text(); });
+      })
+      .then(function (text) { return { L: window.L, zipIndex: window.MembershipMaps.parseZipCentroids(text) }; });
+    return mapAssets;
+  }
+  function renderMap(container, mode) {
+    loadMapAssets().then(function (a) {
+      if (!$("#mm-map") || !document.body.contains(container)) return; // tab changed again before assets finished loading
+      var rows = filteredPool();
+      var r = MembershipMaps.pointsForRows(rows, a.zipIndex);
+      var status = $("#mm-map-status");
+      if (status) status.textContent = r.points.length + " of " + rows.length + " " + viewNoun() + " plotted by ZIP" + (r.unresolved ? " (" + r.unresolved + " had no ZIP on file or an unrecognized one)" : "") + ".";
+      if (leafletMap) { leafletMap.remove(); leafletMap = null; leafletLayer = null; }
+      var L = a.L;
+      var map = L.map(container, { scrollWheelZoom: true });
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors" }).addTo(map);
+      leafletMap = map;
+      if (!r.points.length) { map.setView([35.9606, -83.9207], 8); return; } // Knoxville, TN — the club's home area
+      if (mode === "heat") {
+        var agg = MembershipMaps.aggregateByZip(r.points);
+        leafletLayer = L.heatLayer(agg.map(function (p) { return [p.lat, p.lng, p.count]; }), { radius: 28, blur: 20, maxZoom: 12 }).addTo(map);
+      } else if (mode === "cluster") {
+        leafletLayer = L.markerClusterGroup();
+        r.points.forEach(function (p) { leafletLayer.addLayer(L.marker([p.lat, p.lng])); });
+        map.addLayer(leafletLayer);
+      } else { // dot — one circle marker per ZIP, sized by how many members/households share it
+        var byZip = MembershipMaps.aggregateByZip(r.points);
+        leafletLayer = L.layerGroup(byZip.map(function (p) {
+          return L.circleMarker([p.lat, p.lng], { radius: 6 + Math.min(18, Math.sqrt(p.count) * 4), color: "#1d6fb8", fillColor: "#3b93dd", fillOpacity: 0.55, weight: 1 }).bindTooltip(p.zip + ": " + p.count + " " + viewNoun());
+        })).addTo(map);
+      }
+      var bounds = L.latLngBounds(r.points.map(function (p) { return [p.lat, p.lng]; }));
+      map.fitBounds(bounds.pad(0.15));
+    }).catch(function (e) {
+      var status = $("#mm-map-status");
+      if (status) status.textContent = "Couldn't load the map: " + e.message;
+    });
+  }
+  function buildMapsView() {
+    var view = el("div", { class: "view" });
+    if (!state.mapsMode) state.mapsMode = "dot";
+    var modes = [["dot", "Dot map"], ["heat", "Heat map"], ["cluster", "Cluster map"]];
+    var bar = el("div", { class: "toolbar" }, modes.map(function (m) {
+      var b = el("button", { class: "btn" + (state.mapsMode === m[0] ? " primary" : ""), type: "button" }, [m[1]]);
+      b.addEventListener("click", function () { if (state.mapsMode === m[0]) return; state.mapsMode = m[0]; renderViews(); });
+      return b;
+    }).concat([el("span", { class: "spacer" }), el("span", { id: "mm-map-status", class: "count", text: "Loading map…" })]));
+    view.appendChild(bar);
+    var canvas = el("div", { id: "mm-map", class: "map-canvas" });
+    view.appendChild(canvas);
+    view.appendChild(el("p", { class: "hint", text: "Members are shown at their ZIP code's approximate center, not their street address." }));
+    setTimeout(function () { renderMap(canvas, state.mapsMode); }, 0);
+    return view;
   }
 
   // ---------- Not Logged In tab ----------
