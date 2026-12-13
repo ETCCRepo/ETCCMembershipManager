@@ -1100,11 +1100,15 @@
     var sampleMember = byNumber[selectedNumbers[0]] || pool[0] || null;
     var filled = ME.fillTemplate(tpl, sampleMember);
     var attachLine = tpl.attachmentName ? ("Attachment: " + tpl.attachmentName + (tpl.attachmentIsCustom ? " (replaced by an admin)" : " (default)")) : "No attachment on file.";
+    var attachRow = [el("span", { text: attachLine })];
+    if (tpl.attachmentName) {
+      attachRow.push(el("a", { href: "email-attachment-view.php?template=" + encodeURIComponent(tpl.key), target: "_blank", rel: "noopener", class: "hint", text: " View attachment ↗" }));
+    }
     view.appendChild(el("div", { class: "panel" }, [
       el("h3", { text: "Preview" + (sampleMember ? " — as " + (sampleMember.firstName || "") + " " + (sampleMember.lastName || "") + " would see it" : "") }),
       el("div", { class: "hint", text: "Subject: " + filled.subject }),
       el("pre", { class: "email-preview", text: filled.body }),
-      el("div", { class: "hint", text: attachLine })
+      el("div", { class: "hint" }, attachRow)
     ]));
 
     // Attachment management: replace or revert to the bundled default.
@@ -1132,9 +1136,10 @@
         .then(function (j) { applyDev(j, true); renderViews(); window.alert(j && j.ok ? (j.message || "Reverted.") : ((j && j.error) || "Could not revert.")); })
         .catch(function () { window.alert("Could not reach the server."); });
     });
+    var viewBtn = el("a", { class: "btn", href: "email-attachment-view.php?template=" + encodeURIComponent(tpl.key), target: "_blank", rel: "noopener", style: tpl.attachmentName ? "" : "display:none" }, ["View current"]);
     view.appendChild(el("div", { class: "panel" }, [
       el("h3", { text: "Attachment" }),
-      el("div", { class: "toolbar" }, [fileInput, upBtn, clearBtn, attMsg])
+      el("div", { class: "toolbar" }, [fileInput, upBtn, clearBtn, viewBtn, attMsg])
     ]));
 
     // Member picker: search + checkboxes over the same filters as the Members tab, email-on-file only.
