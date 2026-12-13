@@ -1,6 +1,6 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-08 (end of session) — owner rule: every waiver form is attached to the member exactly as received when the card box can't be found (live v2026.12.08.15.30, checkpoint `7152069`). *Earlier:* waiver job rework, PDF/log links, automatic attach by file name (live v2026.12.06.16.40)
+**Last updated:** 2026-12-13 (end of session) — added a Maps tab (dot/heat/cluster views of where members live, ZIP-centroid only) and checkpointed (live v2026.12.13.07.04, checkpoint `d140de2`).
 
 ## What this is
 
@@ -22,6 +22,19 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-13 — Maps tab (dot / heat / cluster maps of where members live)
+- **What shipped:** a new **Maps** tab (between Members and Reeder Rewards) with three view buttons — Dot map, Heat map, Cluster map — plotting the current filtered pool (same Members-tab filters, same Show members/households/both picker as every other tab). Uses [Leaflet](https://leafletjs.com/) 1.9.4 + `leaflet.heat` + `leaflet.markercluster`, all **vendored locally** into `App/deploy/maps/` (not CDN-loaded) and served same-origin.
+- **Precision/privacy decision (owner confirmed):** members are plotted at their **ZIP code's centroid only**, never a geocoded street address. The lookup table is `App/deploy/maps/zip-centroids.txt` ("ZIP,LAT,LNG" per line, ~34k rows) — the US Census Bureau's public-domain 2024 Gazetteer ZCTA file, fetched once and trimmed to 3 columns. Free, no API key, no usage limits, no member address is ever sent anywhere.
+- **Pure logic (unit-tested):** `App/src/maps.js` — `parseZipCentroids(text)`, `zip5(z)`, `pointsForRows(rows, zipIndex)` (geocodes a pool, reports how many had no/unrecognized ZIP), `aggregateByZip(points)` (counts per ZIP, used for heat weight and dot sizing). Tests added to `App/test/run-tests.js` (93 passed, 0 failed total).
+- **DOM/Leaflet wiring:** new "Maps tab" section in `App/src/app.js` (`buildMapsView`, `renderMap`, `loadMapAssets`) — lazy-loads the vendored JS/CSS and the ZIP table only the first time the tab is opened (cached for the session); tears down and rebuilds the Leaflet map instance on every re-render (tab switch, filter change) since `renderViews()` wipes the whole DOM tree each time. `.map-canvas` CSS added to `App/src/styles.css`.
+- **CSP change (the only one):** `App/deploy/.htaccess`'s `img-src` was widened from `'self' data:` to `'self' data: https://tile.openstreetmap.org`, so Leaflet can load map tile *images*. `script-src`/`connect-src` are untouched — a tile request carries only an x/y/z coordinate, never member data.
+- **Deploy plumbing:** `App/deploy/ftp-deploy.sh` now `MKD`s a `maps/` folder on the server (harmless if it already exists) and uploads the 10 vendored files there. `App/build.js` now inlines `src/maps.js` into the bundle (after `charts.js`, before `app.js`).
+- **Smoke-tested** in the built-in browser against synthetic fixture data (not the real roster): all three modes rendered correctly over real OpenStreetMap tiles centered on Knoxville, TN, with a working "N of M plotted by ZIP (X had no ZIP on file or an unrecognized one)" status line and no console errors.
+- **Documented** in `App/deploy/README.md`: updated the "Privacy and security summary" (nothing sent to third parties *except* OSM tile images) and added a new "## Maps tab (2026-12-13)" section.
+- **Checkpointed and deployed:** tests green (93/93), `php -l` clean on changed PHP files (none changed this session besides what was already committed), built and FTP-deployed as **v2026.12.13.07.04**, live at https://etccapps.com/apps/membershipmanager/. Committed as `e4bba43` (the feature) then `d140de2` (version bump) and pushed to `main`.
+- **Open/known gaps:** no CSV/print export from the Maps tab (other tabs have one; not asked for here). ZIPs that aren't Census ZCTAs (e.g. some PO-box-only ZIPs) are silently skipped and only show up in the "unresolved" count, not a drill-down list — fine for now, revisit if the owner wants to see which members were skipped.
+- **Side note:** while discussing an unrelated earlier request, the owner surfaced that `App/deploy/sso-verify.php` and `App/deploy/get-access.php` already exist (a cross-site, per-permission-site personal-link mechanism — see `App/deploy/README.md`'s "Per-site permissions" section). Not touched this session; just flagging it exists so a cold-start session doesn't rediscover it from scratch.
 
 ### 2026-12-08 — Waiver forms are always attached as received (live v2026.12.08.15.30, checkpoint `7152069`, pushed)
 - **Trigger:** "ETCC Waiver Form Nix" (D Nix, unsigned, an older form version with only a Payment line and no "Credit Card Information" box) was saved, filed and copied but not attached to the member: `waivers_redact.py` matches a picture of the card box (`waiver-card-template.png`, `MIN_SCORE` 0.55) and found only 0.37, so it made no copy and `waivers-auto.js` held the form ("a person has to black it out").
