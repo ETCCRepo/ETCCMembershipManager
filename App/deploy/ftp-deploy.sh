@@ -111,6 +111,9 @@ upload ".htaccess"
 # Emails tab: the bundled default Liability Waiver Form attachment (Admin can replace it at runtime without a
 # redeploy; this is only the fallback used until they do — see lib.php membership_email_resolve_attachment).
 upload "liability-waiver-form.pdf" "$DIR/../assets/liability-waiver-form.pdf"
+# Signature logo inlined into every member email's HTML part (lib.php membership_email_signature_logo_path);
+# omitted gracefully if this file is ever missing.
+upload "email-signature-logo.png" "$DIR/../assets/email-signature-logo.png"
 
 # Maps tab assets: vendored Leaflet + plugins (no CDN, matches this app's "nothing external
 # needed" policy) and the public-domain US Census ZIP centroid table. Static, non-secret, code-like
