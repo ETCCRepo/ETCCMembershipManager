@@ -23,6 +23,7 @@ var scripts = [
   read("src/reports.js"),
   read("src/charts.js"),
   read("src/maps.js"),
+  read("src/emails.js"),
   read("src/app.js")
 ].map(safeJs);
 

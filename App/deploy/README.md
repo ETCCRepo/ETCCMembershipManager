@@ -426,3 +426,33 @@ map** (markers that merge/split as you zoom) — using [Leaflet](https://leaflet
 - **Deploying:** `deploy/ftp-deploy.sh` creates the `maps/` folder on the server (harmlessly if it
   already exists) and uploads its files there; nothing in `maps/` is member data, so it deploys like
   any other code file.
+
+## Emails tab (2026-12-13)
+
+Sends a specific, fixed-wording email to members picked from the directory — the first one is a
+request to sign and return the club's Liability Waiver Form, from `etccwebsite.membership@gmail.com`
+(the mailbox configured as `$SMTP_FROM`/`$SMTP_USER` in secrets.php; the "from" address is the site's
+single configured mailbox, not something typed per send).
+
+- **Gate:** needs the Admin menu unlocked (same password as Access Control), enforced on the server
+  (`developer.php`'s existing `membership_dev_unlocked()` check) — the client-side message is only a
+  shortcut to avoid a round trip. A `send_emails` permission also exists in Developer -> Permissions,
+  but it is **tracking-only**: who is approved to ask for this is recorded for the Access report, the
+  same checkbox-per-member UI every permission gets, but it carries no personal sign-in link (unlike
+  `website_login`/`carshow`/`sam`/`vettefest`/`all_sites`) — `access_create`/`access_resend` explicitly
+  refuse to make one for any key in `MEMBERSHIP_LINKLESS_PERMISSIONS` (lib.php).
+- **Templates live in code**, not a database: `lib.php` `membership_email_templates()` is the single
+  place to add a new one (key, label, subject, body with a `{FirstName}` placeholder, and an optional
+  bundled default attachment filename). `src/emails.js`'s `fillTemplate` mirrors the server's
+  `membership_email_fill_template` so the client preview matches exactly what gets sent.
+- **Attachment:** each template can bundle a default file (e.g. `deploy/liability-waiver-form.pdf`,
+  deployed via `ftp-deploy.sh` like the logo). An admin can replace it at runtime from the Emails tab
+  (no redeploy needed, since club paperwork changes) — the replacement is stored under
+  `data/email-attachments/` (outside git, like the rest of `data/`), capped at 6 MB, and can be
+  reverted to the bundled default at any time. `membership_email_resolve_attachment()` always prefers
+  the admin's upload over the bundled default. Sent as a real attachment (not an inline image) via
+  `mailer.php`'s `membership_mail_build_mixed` (multipart/mixed).
+- **Only members with a valid email on file are selectable**; sends are logged in the existing Email
+  log (`membership_email_log_add`, same as every other email this site sends) and capped at 500
+  members per send. This cannot become a free-text spam relay — the recipient list is always roster
+  member numbers, and the subject/body always come from a template in code, never request input.

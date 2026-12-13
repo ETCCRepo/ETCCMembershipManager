@@ -667,5 +667,19 @@ test("Maps tab: ZIP centroids parse, members geocode to their ZIP's centroid, an
   eq(agg[1].count, 1);
 });
 
+test("Emails tab: {FirstName} is filled from the member, or falls back to \"there\"", function () {
+  var E = require("../src/emails.js");
+  var tpl = { subject: "Hi {FirstName}, a subject", body: "Hi {FirstName},\nBody text with {FirstName} twice." };
+  var filled = E.fillTemplate(tpl, { firstName: "Robin" });
+  eq(filled.subject, "Hi Robin, a subject");
+  eq(filled.body, "Hi Robin,\nBody text with Robin twice.");
+
+  var noName = E.fillTemplate(tpl, { firstName: "  " });
+  eq(noName.subject, "Hi there, a subject");
+
+  var noMember = E.fillTemplate(tpl, null);
+  eq(noMember.subject, "Hi there, a subject");
+});
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

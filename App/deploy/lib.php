@@ -371,9 +371,14 @@ function membership_login_success($via = 'password') {
 // Four built-in permissions, one per club website. A personal link made under a permission signs the member in to THAT
 // website only (website_login = this Membership Manager; the key is unchanged from when it was called "Website Login").
 const MEMBERSHIP_BUILTIN_PERMISSIONS = ['website_login' => 'Membership Manager', 'carshow' => 'Car Show Manager',
-    'sam' => 'Silent Auction Manager (SAM)', 'vettefest' => 'Vette Fest Manager', 'all_sites' => 'All Websites'];
+    'sam' => 'Silent Auction Manager (SAM)', 'vettefest' => 'Vette Fest Manager', 'all_sites' => 'All Websites',
+    'send_emails' => 'Send Member Emails'];
 // 'all_sites' is the fifth: one link that works for all four websites (see membership_access_check).
 const MEMBERSHIP_ALL_SITE_KEYS = ['website_login', 'carshow', 'sam', 'vettefest'];
+// Permissions tracked for record-keeping only -- who is approved for what -- with no personal sign-in link,
+// because they are not a website to sign in to. Shown in Access Control and approved/revoked like any other
+// permission; access_create / access_resend refuse to make a (meaningless) link for one of these.
+const MEMBERSHIP_LINKLESS_PERMISSIONS = ['send_emails'];
 
 // Where each permission's link opens. The other sites verify the link with sso-verify.php and give a READ-ONLY session.
 const MEMBERSHIP_PERMISSION_SITES = ['carshow' => 'https://etccapps.com/apps/carshow/', 'sam' => 'https://etccapps.com/apps/sam/',
@@ -1629,6 +1634,92 @@ function membership_email_log_delete($id) {
         if (count($kept) === count($rows)) return false;
         return membership_write_json($file, $kept) ? true : false;
     });
+}
+
+// ---- Member email templates (Admin -> Emails tab): one-click emails to specific members, picked from the
+// directory. Each template's wording is fixed in code (add a new entry here for a new kind of email); its
+// attachment can be replaced by the admin at runtime (membership_email_attachment_save) without a redeploy,
+// since the stock insurance form or similar paperwork changes from time to time. {FirstName} is the only
+// placeholder for now; membership_email_fill_template adds more only as the club actually needs them.
+function membership_email_templates() {
+    return [
+        'waiver_request' => [
+            'label' => 'Request: sign & return the Liability Waiver Form',
+            'subject' => 'ETCC Membership — please sign and return the Liability Waiver Form',
+            'body' => "Hi {FirstName},\nThank you for renewing your membership!\n\nMay I ask a favor? Our new insurance requirements ask that members sign a release and waiver of liability when they renew.\n\nI've attached the form. Please complete and sign it, then either reply to this email with the signed form attached or mail it to our treasurer, Bob Sages, at the address on the form.\n\nThank you for your help!",
+            // Bundled default, deployed alongside the PHP (deploy/liability-waiver-form.pdf); overridden per
+            // membership_email_attachment_save() once the admin uploads a replacement.
+            'attachment' => 'liability-waiver-form.pdf',
+        ],
+    ];
+}
+
+// $member's first name, or "there" so an unfilled record still reads naturally ("Hi there,").
+function membership_email_fill_template($tpl, $member) {
+    $first = trim((string)($member['firstName'] ?? '')) !== '' ? trim((string)$member['firstName']) : 'there';
+    $subject = str_replace('{FirstName}', $first, (string)($tpl['subject'] ?? ''));
+    $text = str_replace('{FirstName}', $first, (string)($tpl['body'] ?? ''));
+    return [$subject, $text];
+}
+
+// Where an admin-uploaded replacement attachment is kept, one file per template key, outside git (like the rest
+// of data/) so changing the paperwork never needs a code deploy. membership_email_attachment_meta_file() also
+// remembers the original filename/MIME/size shown in the Emails tab.
+function membership_email_attachments_dir() { return membership_data_dir('email-attachments'); }
+function membership_email_attachment_meta_file() { return membership_email_attachments_dir() . '/meta.json'; }
+function membership_email_attachment_key_safe($key) { return preg_replace('/[^a-z0-9_-]/i', '_', (string)$key); }
+
+function membership_email_attachment_glob($key) {
+    return glob(membership_email_attachments_dir() . '/' . membership_email_attachment_key_safe($key) . '.*') ?: [];
+}
+
+// The uploaded replacement's metadata (filename, mime, size, uploadedAt), or null when none was uploaded (the
+// template's bundled default is used instead).
+function membership_email_attachment_info($key) {
+    $meta = membership_read_json(membership_email_attachment_meta_file(), []);
+    return isset($meta[$key]) && is_array($meta[$key]) ? $meta[$key] : null;
+}
+
+function membership_email_attachment_save($key, $filename, $mime, $bytes) {
+    $dir = membership_email_attachments_dir();
+    foreach (membership_email_attachment_glob($key) as $old) @unlink($old);
+    $ext = preg_replace('/[^a-z0-9]/i', '', strtolower(pathinfo((string)$filename, PATHINFO_EXTENSION))) ?: 'pdf';
+    $path = $dir . '/' . membership_email_attachment_key_safe($key) . '.' . $ext;
+    if (@file_put_contents($path, $bytes) === false) return false;
+    $meta = membership_read_json(membership_email_attachment_meta_file(), []);
+    if (!is_array($meta)) $meta = [];
+    $meta[$key] = ['filename' => (string)$filename, 'mime' => (string)$mime, 'size' => strlen($bytes), 'uploadedAt' => gmdate('c')];
+    return membership_write_json(membership_email_attachment_meta_file(), $meta) ? true : false;
+}
+
+function membership_email_attachment_clear($key) {
+    foreach (membership_email_attachment_glob($key) as $old) @unlink($old);
+    $meta = membership_read_json(membership_email_attachment_meta_file(), []);
+    if (is_array($meta) && isset($meta[$key])) {
+        unset($meta[$key]);
+        return membership_write_json(membership_email_attachment_meta_file(), $meta) ? true : false;
+    }
+    return true;
+}
+
+// [bytes, mime, filename] to actually attach for $key — the admin's uploaded replacement if there is one,
+// else the template's bundled default file — or null when neither exists (the email still sends, with no
+// attachment, rather than failing outright).
+function membership_email_resolve_attachment($key, $tpl) {
+    $custom = membership_email_attachment_glob($key);
+    if ($custom) {
+        $info = membership_email_attachment_info($key) ?: [];
+        $bytes = @file_get_contents($custom[0]);
+        if ($bytes !== false) return [$bytes, $info['mime'] ?? 'application/pdf', $info['filename'] ?? basename($custom[0])];
+    }
+    if (!empty($tpl['attachment'])) {
+        $path = __DIR__ . '/' . $tpl['attachment'];
+        if (is_file($path)) {
+            $bytes = @file_get_contents($path);
+            if ($bytes !== false) return [$bytes, 'application/pdf', $tpl['attachment']];
+        }
+    }
+    return null;
 }
 
 // Run history for the automatic monthly email (Admin -> Reeder Rewards). Every run of the cron job is recorded, including

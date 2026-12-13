@@ -11,7 +11,7 @@
 (function () {
   "use strict";
 
-  var L = window.MembershipLogic, I = window.MembershipImport, R = window.MembershipReports, C = window.MembershipCharts;
+  var L = window.MembershipLogic, I = window.MembershipImport, R = window.MembershipReports, C = window.MembershipCharts, ME = window.MembershipEmails;
   var SITE = window.__membershipSite || { importUrl: "members-import.php", logoutUrl: "logout.php", csrf: "" };
 
   // "Show" setting (Members / Households / Both) is site-wide and remembered in this browser.
@@ -32,7 +32,8 @@
     meetingEnd: null, meetingOpts: { joined: true, summary: true, renewals: true, anniversaries: true },
     dev: { loading: false, unlocked: false, system: null, message: "", error: "" },
     reeder: [],
-    nli: null
+    nli: null,
+    emails: { search: "", selected: {}, template: "waiver_request", sending: false, message: "", error: "" }
   };
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -172,7 +173,7 @@
     var banner = dataBanner();
     if (banner) app.appendChild(banner);
     var view = state.tab === "members" ? buildMembersView() :
-      state.tab === "developer" ? buildDeveloperView() : state.tab === "reeder" ? buildReederView() : state.tab === "access" ? buildAccessView() : state.tab === "notloggedin" ? buildNotLoggedInView() : state.tab === "renewals" ? buildRenewalsView() : state.tab === "meeting" ? buildMeetingView() : state.tab === "maps" ? buildMapsView() : buildDashboardView();
+      state.tab === "developer" ? buildDeveloperView() : state.tab === "reeder" ? buildReederView() : state.tab === "access" ? buildAccessView() : state.tab === "notloggedin" ? buildNotLoggedInView() : state.tab === "renewals" ? buildRenewalsView() : state.tab === "meeting" ? buildMeetingView() : state.tab === "maps" ? buildMapsView() : state.tab === "emails" ? buildEmailsView() : buildDashboardView();
     if (state.secKeys.length >= 5) view.insertBefore(sectionControls(), view.firstChild);
     app.appendChild(view);
     renderListModal();
@@ -180,7 +181,7 @@
     renderChartPage();
   }
   function buildTabs() {
-    var tabs = [["dashboard", "Dashboard"], ["renewals", "Renewals"], ["meeting", "Monthly Meeting"], ["members", "Members"], ["maps", "Maps"], ["reeder", "Reeder Rewards"], ["access", "Access Control"], ["notloggedin", "Not Logged In"]];
+    var tabs = [["dashboard", "Dashboard"], ["renewals", "Renewals"], ["meeting", "Monthly Meeting"], ["members", "Members"], ["maps", "Maps"], ["emails", "Emails"], ["reeder", "Reeder Rewards"], ["access", "Access Control"], ["notloggedin", "Not Logged In"]];
     var bar = el("div", { class: "tabs no-print", role: "tablist" }, tabs.map(function (t) {
       var d = el("div", { class: "tab" + (state.tab === t[0] ? " active" : ""), text: t[1], role: "tab", tabindex: "0" });
       d.addEventListener("click", function () { selectTab(t[0]); });
@@ -1057,6 +1058,135 @@
     return view;
   }
 
+  // ---------- Emails tab ----------
+  // Sends a fixed-wording template (lib.php membership_email_templates — add more there, not here) to specific
+  // members picked from the directory. Needs the Admin menu unlocked, same gate as Access Control and the
+  // "Email" report button: the server enforces this (developer.php), this check just avoids a round trip to find
+  // out. Only members with an email on file can be picked; the subject/attachment line always shows which file
+  // will actually go out (the admin's uploaded replacement, or the bundled default).
+  function emailsTemplate() {
+    var list = (state.dev.emailTemplates || []);
+    return list.filter(function (t) { return t.key === state.emails.template; })[0] || list[0] || null;
+  }
+  function emailableMembers() {
+    return filteredPool().filter(function (m) { return String(m.email || "").trim() !== ""; });
+  }
+  function buildEmailsView() {
+    var view = el("div", { class: "view" });
+    if (!state.dev.unlocked) {
+      var unlock = el("button", { class: "btn primary", type: "button" }, ["Go to Admin"]);
+      unlock.addEventListener("click", function () { selectTab("developer"); });
+      view.appendChild(el("div", { class: "panel empty-state" }, [
+        el("p", { text: "Sending email to members needs the Admin menu unlocked first." }), unlock
+      ]));
+      return view;
+    }
+    var tpl = emailsTemplate();
+    if (!tpl) { view.appendChild(el("div", { class: "panel empty-state", text: "No email templates are set up." })); return view; }
+    var e = state.emails;
+
+    // Template picker (one for now; more templates just add rows to lib.php membership_email_templates()).
+    var templates = state.dev.emailTemplates || [];
+    var templateSel = el("select", { "aria-label": "Email template" }, templates.map(function (t) {
+      return el("option", { value: t.key, selected: t.key === e.template ? "selected" : null }, [t.label]);
+    }));
+    templateSel.addEventListener("change", function () { e.template = templateSel.value; renderViews(); });
+    view.appendChild(el("div", { class: "panel" }, [el("label", { class: "ctl stack" }, ["Email", templateSel])]));
+
+    // Preview: the subject/body as the first selected (or first filtered) member would actually receive it.
+    var selectedNumbers = Object.keys(e.selected).filter(function (k) { return e.selected[k]; });
+    var pool = emailableMembers();
+    var byNumber = {}; pool.forEach(function (m) { byNumber[String(m.memberNumber)] = m; });
+    var sampleMember = byNumber[selectedNumbers[0]] || pool[0] || null;
+    var filled = ME.fillTemplate(tpl, sampleMember);
+    var attachLine = tpl.attachmentName ? ("Attachment: " + tpl.attachmentName + (tpl.attachmentIsCustom ? " (replaced by an admin)" : " (default)")) : "No attachment on file.";
+    view.appendChild(el("div", { class: "panel" }, [
+      el("h3", { text: "Preview" + (sampleMember ? " — as " + (sampleMember.firstName || "") + " " + (sampleMember.lastName || "") + " would see it" : "") }),
+      el("div", { class: "hint", text: "Subject: " + filled.subject }),
+      el("pre", { class: "email-preview", text: filled.body }),
+      el("div", { class: "hint", text: attachLine })
+    ]));
+
+    // Attachment management: replace or revert to the bundled default.
+    var fileInput = el("input", { type: "file", accept: ".pdf,.doc,.docx,.png,.jpg,.jpeg", "aria-label": "Replace attachment" });
+    var upBtn = el("button", { class: "btn", type: "button" }, ["Upload replacement"]);
+    var clearBtn = el("button", { class: "btn", type: "button", style: tpl.attachmentIsCustom ? "" : "display:none" }, ["Use default instead"]);
+    var attMsg = el("span", { class: "hint" });
+    upBtn.addEventListener("click", function () {
+      var f = fileInput.files && fileInput.files[0];
+      if (!f) { attMsg.textContent = "Choose a file first."; return; }
+      if (f.size > 6 * 1024 * 1024) { attMsg.textContent = "That file is too large (max 6 MB)."; return; }
+      attMsg.textContent = "Uploading…";
+      var reader = new FileReader();
+      reader.onload = function () {
+        var b64 = String(reader.result || "").split(",")[1] || "";
+        devApi("email_attachment_upload", { template: tpl.key, filename: f.name, mime: f.type || "application/octet-stream", data: b64 })
+          .then(function (j) { applyDev(j, true); renderViews(); window.alert(j && j.ok ? (j.message || "Uploaded.") : ((j && j.error) || "Upload failed.")); })
+          .catch(function () { window.alert("Could not reach the server."); });
+      };
+      reader.onerror = function () { attMsg.textContent = "Could not read that file."; };
+      reader.readAsDataURL(f);
+    });
+    clearBtn.addEventListener("click", function () {
+      devApi("email_attachment_clear", { template: tpl.key })
+        .then(function (j) { applyDev(j, true); renderViews(); window.alert(j && j.ok ? (j.message || "Reverted.") : ((j && j.error) || "Could not revert.")); })
+        .catch(function () { window.alert("Could not reach the server."); });
+    });
+    view.appendChild(el("div", { class: "panel" }, [
+      el("h3", { text: "Attachment" }),
+      el("div", { class: "toolbar" }, [fileInput, upBtn, clearBtn, attMsg])
+    ]));
+
+    // Member picker: search + checkboxes over the same filters as the Members tab, email-on-file only.
+    var search = el("input", { type: "search", placeholder: "Search name, number, email, city…", value: e.search, "aria-label": "Search members" });
+    var countEl = el("span", { class: "count" });
+    var selAllBtn = el("button", { class: "btn", type: "button" }, ["Select all shown"]);
+    var selNoneBtn = el("button", { class: "btn", type: "button" }, ["Clear selection"]);
+    view.appendChild(el("div", { class: "toolbar" }, [search, countEl, el("span", { class: "spacer" }), selAllBtn, selNoneBtn]));
+    var tbody = el("tbody");
+    var table = el("table", { class: "grid" }, [
+      el("thead", {}, [el("tr", {}, [el("th", {}), el("th", { text: "Name" }), el("th", { text: "Member #" }), el("th", { text: "Email" }), el("th", { text: "Status" })])]),
+      tbody
+    ]);
+    var shown = [];
+    function renderRows() {
+      shown = L.searchMembers(pool, e.search);
+      tbody.innerHTML = "";
+      shown.forEach(function (m) {
+        var mn = String(m.memberNumber);
+        var cb = el("input", { type: "checkbox", "aria-label": "Select " + (m.firstName || "") + " " + (m.lastName || "") });
+        cb.checked = !!e.selected[mn];
+        cb.addEventListener("change", function () { if (cb.checked) e.selected[mn] = true; else delete e.selected[mn]; renderViews(); });
+        var tr = el("tr", {}, [el("td", {}, [cb]), el("td", { text: (m.firstName || "") + " " + (m.lastName || "") }), el("td", { text: mn }), el("td", { text: m.email || "" }), el("td", { text: m.status || "" })]);
+        tbody.appendChild(tr);
+      });
+      if (!shown.length) tbody.appendChild(el("tr", {}, [el("td", { colspan: "5", class: "empty-state", text: "No members with an email on file match." })]));
+      countEl.textContent = selectedNumbers.length + " selected, " + shown.length + " shown (" + pool.length + " have an email on file)";
+    }
+    search.addEventListener("input", function () { e.search = search.value; renderRows(); });
+    selAllBtn.addEventListener("click", function () { shown.forEach(function (m) { e.selected[String(m.memberNumber)] = true; }); renderViews(); });
+    selNoneBtn.addEventListener("click", function () { e.selected = {}; renderViews(); });
+    renderRows();
+    view.appendChild(el("div", { class: "tablewrap" }, [table]));
+
+    // Send.
+    var sendBtn = el("button", { class: "btn primary", type: "button", disabled: (!selectedNumbers.length || e.sending) ? "disabled" : null }, [e.sending ? "Sending…" : "Send to " + selectedNumbers.length + " member" + (selectedNumbers.length === 1 ? "" : "s")]);
+    var status = el("div", { class: "hint", role: "status", text: e.message || e.error || "" });
+    sendBtn.addEventListener("click", function () {
+      if (!selectedNumbers.length) return;
+      if (!window.confirm("Send \"" + tpl.label + "\" to " + selectedNumbers.length + " member" + (selectedNumbers.length === 1 ? "" : "s") + "?")) return;
+      e.sending = true; e.message = ""; e.error = ""; renderViews();
+      devApi("send_member_email", { template: tpl.key, memberNumbers: selectedNumbers }).then(function (j) {
+        e.sending = false;
+        if (j && j.ok) { e.message = j.message || "Sent."; e.selected = {}; } else { e.error = (j && j.error) || "Could not send."; }
+        applyDev(j, true);
+        renderViews();
+      }).catch(function () { e.sending = false; e.error = "Could not reach the server. Nothing was sent."; renderViews(); });
+    });
+    view.appendChild(el("div", { class: "panel" }, [sendBtn, status]));
+    return view;
+  }
+
   // ---------- Not Logged In tab ----------
   // ClubExpress's "Members who have not logged in" report, brought in by the daily sync after the roster. The report has
   // no member number, so each row is matched to the roster by email (a couple sharing one email shows both numbers).
@@ -1579,6 +1709,7 @@
       if (j.accessReport) state.dev.accessReport = j.accessReport;
       if (j.accessLog) state.dev.accessLog = j.accessLog;
       if (j.emailLog) state.dev.emailLog = j.emailLog;
+      if (j.emailTemplates) state.dev.emailTemplates = j.emailTemplates;
       if (j.dashmail) state.dev.dashmail = j.dashmail;
       if (j.membmail) state.dev.membmail = j.membmail;
       if (j.waivers) state.dev.waivers = j.waivers;

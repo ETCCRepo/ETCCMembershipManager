@@ -33,6 +33,12 @@ function dev_status() {
     $out['accessReport'] = membership_access_report();
     $out['accessLog'] = membership_access_log_list();
     $out['emailLog'] = membership_email_log_list();
+    $out['emailTemplates'] = array_map(function ($key, $t) {
+        $custom = membership_email_attachment_info($key);
+        return ['key' => $key, 'label' => $t['label'], 'subject' => $t['subject'], 'body' => $t['body'],
+            'attachmentName' => $custom ? $custom['filename'] : ($t['attachment'] ?? ''),
+            'attachmentIsCustom' => $custom !== null, 'attachmentSize' => $custom ? ($custom['size'] ?? null) : null];
+    }, array_keys(membership_email_templates()), array_values(membership_email_templates()));
     membership_waiver_migrate_notice_list(); // once: the old waiver notice list joins the job result email's list
     $out['dashmail'] = membership_dashmail_public();
     $out['membmail'] = membership_dashmail_public('membership');
@@ -66,7 +72,10 @@ $token = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
 if (empty($_SESSION['membership_csrf']) || !hash_equals($_SESSION['membership_csrf'], $token)) {
     dev_out(403, ['ok' => false, 'error' => 'Your session expired — reload the page and try again.']);
 }
-$raw = file_get_contents('php://input', false, null, 0, 20000);
+// 10,000,000: raised from the original 20,000 so a base64-encoded email attachment (email_attachment_upload,
+// capped at 6 MB raw below) fits in one JSON body. Still bounded, and this endpoint requires a logged-in
+// session + CSRF token, so the risk is a signed-in admin's own request, not an open upload target.
+$raw = file_get_contents('php://input', false, null, 0, 10000000);
 $body = json_decode((string)$raw, true);
 if (!is_array($body)) dev_out(400, ['ok' => false, 'error' => 'Malformed request.']);
 $action = (string)($body['action'] ?? '');
@@ -200,6 +209,58 @@ if ($action === 'reeder_flag') {
     dev_out(200, array_merge(dev_status(), ['message' => 'Member added to the next email to Reeder.']));
 }
 
+if ($action === 'send_member_email') {
+    // Sends a fixed-wording template to specific members picked in the Emails tab (never a free-form address —
+    // the template and its attachment are both fixed in code/data, so this cannot be turned into a spam relay).
+    $key = (string)($body['template'] ?? '');
+    $templates = membership_email_templates();
+    if (!isset($templates[$key])) dev_out(422, ['ok' => false, 'error' => 'Unknown email template.']);
+    $tpl = $templates[$key];
+    $numbers = array_values(array_unique(array_filter(array_map('strval', (array)($body['memberNumbers'] ?? [])), function ($n) { return $n !== ''; })));
+    if (!$numbers) dev_out(422, ['ok' => false, 'error' => 'No members selected.']);
+    if (count($numbers) > 500) dev_out(422, ['ok' => false, 'error' => 'That is too many members for one send (max 500). Split it into batches.']);
+    $data = membership_read_json(membership_members_file(), []);
+    $all = isset($data['members']) && is_array($data['members']) ? $data['members'] : [];
+    $byNumber = [];
+    foreach ($all as $m) { $byNumber[(string)($m['memberNumber'] ?? '')] = $m; }
+    $attachment = membership_email_resolve_attachment($key, $tpl);
+    $sent = 0; $failed = 0; $skipped = 0;
+    foreach ($numbers as $mn) {
+        $m = $byNumber[$mn] ?? null;
+        $email = trim((string)($m['email'] ?? ''));
+        if (!$m || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) { $skipped++; continue; }
+        list($subject, $text) = membership_email_fill_template($tpl, $m);
+        $alt = $attachment ? membership_mail_build_mixed($text, [$attachment]) : null;
+        $r = membership_send_mail($email, $subject, $text, '', '', $alt);
+        if ($r === true) $sent++; else $failed++;
+    }
+    $msg = 'Sent to ' . $sent . ' member' . ($sent === 1 ? '' : 's') . '.';
+    if ($skipped) $msg .= ' ' . $skipped . ' skipped (no email on file).';
+    if ($failed) $msg .= ' ' . $failed . ' failed (see the Email log).';
+    dev_out(200, array_merge(dev_status(), ['message' => $msg, 'sent' => $sent, 'failed' => $failed, 'skipped' => $skipped]));
+}
+
+if ($action === 'email_attachment_upload') {
+    $key = (string)($body['template'] ?? '');
+    if (!isset(membership_email_templates()[$key])) dev_out(422, ['ok' => false, 'error' => 'Unknown email template.']);
+    $filename = trim((string)($body['filename'] ?? '')) ?: 'attachment.pdf';
+    $mime = trim((string)($body['mime'] ?? '')) ?: 'application/octet-stream';
+    $b64 = (string)($body['data'] ?? '');
+    if ($b64 === '') dev_out(422, ['ok' => false, 'error' => 'No file received.']);
+    $bytes = base64_decode($b64, true);
+    if ($bytes === false) dev_out(422, ['ok' => false, 'error' => 'Could not decode the uploaded file.']);
+    if (strlen($bytes) > 6 * 1024 * 1024) dev_out(413, ['ok' => false, 'error' => 'That file is too large (max 6 MB).']);
+    if (!membership_email_attachment_save($key, $filename, $mime, $bytes)) dev_out(500, ['ok' => false, 'error' => 'Could not save the attachment.']);
+    dev_out(200, array_merge(dev_status(), ['message' => 'Attachment updated: ' . $filename . '.']));
+}
+
+if ($action === 'email_attachment_clear') {
+    $key = (string)($body['template'] ?? '');
+    if (!isset(membership_email_templates()[$key])) dev_out(422, ['ok' => false, 'error' => 'Unknown email template.']);
+    if (!membership_email_attachment_clear($key)) dev_out(500, ['ok' => false, 'error' => 'Could not revert the attachment.']);
+    dev_out(200, array_merge(dev_status(), ['message' => 'Reverted to the bundled default attachment.']));
+}
+
 if ($action === 'dashmail_save') {
     $err = membership_dashmail_save(!empty($body['enabled']), $body['everyDays'] ?? 3, $body['time'] ?? '07:00', $body['recipients'] ?? '', $body['subject'] ?? '', $body['intro'] ?? '',
         $body['startDate'] ?? '', $body['endDate'] ?? '', membership_dashmail_kind($body['kind'] ?? ''), $body['daysBefore'] ?? 3, $body['signature'] ?? null);
@@ -268,6 +329,7 @@ if ($action === 'report_email') {
 
 if ($action === 'access_create') {
     $mn = (string)($body['memberNumber'] ?? ''); $pk = (string)($body['permission'] ?? '');
+    if (in_array($pk, MEMBERSHIP_LINKLESS_PERMISSIONS, true)) dev_out(422, ['ok' => false, 'error' => '"' . (membership_permissions()[$pk] ?? $pk) . '" is tracked for record-keeping only — it has no sign-in link.']);
     if ($mn !== '' && $pk !== '') {
         // A link for one approved member + permission: revoked automatically if that approval is removed.
         if (!isset(membership_permissions()[$pk]) || !membership_permission_check($pk, $mn)) dev_out(422, ['ok' => false, 'error' => 'That member is not approved for this permission.']);
@@ -298,6 +360,7 @@ if ($action === 'access_resend') {
         $row = ['memberNumber' => (string)($body['memberNumber'] ?? ''), 'permission' => (string)($body['permission'] ?? '')];
         if ($row['memberNumber'] === '' || $row['permission'] === '') dev_out(422, ['ok' => false, 'error' => 'Missing member or permission.']);
     }
+    if (in_array($row['permission'], MEMBERSHIP_LINKLESS_PERMISSIONS, true)) dev_out(422, ['ok' => false, 'error' => 'That permission is tracked for record-keeping only — it has no sign-in link.']);
     $perms = membership_permissions();
     if (!isset($perms[$row['permission']]) || !membership_permission_check($row['permission'], $row['memberNumber'])) {
         dev_out(422, ['ok' => false, 'error' => 'That member is no longer approved for this permission.']);

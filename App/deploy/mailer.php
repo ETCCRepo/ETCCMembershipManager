@@ -81,6 +81,21 @@ function membership_mail_build_related($text, $html, $images) {
     return ['contentType' => "multipart/related; boundary=\"$outer\"", 'body' => $body];
 }
 
+// A plain-text message with one or more real (non-inline) attachments, e.g. a PDF a member should fill in and
+// return. $attachments = [[bytes, mime type, file name], ...]. Returns ['contentType' => ..., 'body' => ...] for $alt.
+function membership_mail_build_mixed($text, $attachments) {
+    $outer = 'mm_' . bin2hex(random_bytes(8));
+    $enc = function ($s) { return chunk_split(base64_encode((string)$s), 76, "\r\n"); };
+    $body = "--$outer\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . $enc($text);
+    foreach ($attachments as $a) {
+        $name = preg_replace('/[^A-Za-z0-9._-]/', '_', (string)$a[2]);
+        $body .= "--$outer\r\nContent-Type: " . $a[1] . "; name=\"$name\"\r\nContent-Transfer-Encoding: base64\r\n" .
+            "Content-Disposition: attachment; filename=\"$name\"\r\n\r\n" . $enc($a[0]);
+    }
+    $body .= "--$outer--\r\n";
+    return ['contentType' => "multipart/mixed; boundary=\"$outer\"", 'body' => $body];
+}
+
 function membership_smtp_send($cfg, $to, $subject, $body, $cc = '', $bcc = '', $alt = null) {
     $host = (string)$cfg['host'];
     $port = (int)($cfg['port'] ?? 465);
