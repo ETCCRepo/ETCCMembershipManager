@@ -186,9 +186,9 @@
     // shows that tab's name (and gets the active look), so the open tab is always named somewhere in the bar.
     var groups = [
       { label: "Dashboard", solo: "dashboard" },
-      { label: "Membership", tabs: [["members", "Members"], ["maps", "Maps"], ["emails", "Emails"], ["reeder", "Reeder Rewards"]] },
+      { label: "Membership", tabs: [["members", "Members"], ["maps", "Maps"], ["reeder", "Reeder Rewards"]] },
       { label: "Reports", tabs: [["renewals", "Renewals"], ["meeting", "Monthly Meeting"]] },
-      { label: "Admin", tabs: [["access", "Access Control"], ["notloggedin", "Not Logged In"]] }
+      { label: "Admin", tabs: [["emails", "Emails"], ["access", "Access Control"], ["notloggedin", "Not Logged In"]] }
     ];
     var kids = groups.map(function (g) {
       if (g.solo) {

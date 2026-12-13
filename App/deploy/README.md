@@ -434,13 +434,10 @@ request to sign and return the club's Liability Waiver Form, from `etccwebsite.m
 (the mailbox configured as `$SMTP_FROM`/`$SMTP_USER` in secrets.php; the "from" address is the site's
 single configured mailbox, not something typed per send).
 
-- **Gate:** needs the Admin menu unlocked (same password as Access Control), enforced on the server
-  (`developer.php`'s existing `membership_dev_unlocked()` check) — the client-side message is only a
-  shortcut to avoid a round trip. A `send_emails` permission also exists in Developer -> Permissions,
-  but it is **tracking-only**: who is approved to ask for this is recorded for the Access report, the
-  same checkbox-per-member UI every permission gets, but it carries no personal sign-in link (unlike
-  `website_login`/`carshow`/`sam`/`vettefest`/`all_sites`) — `access_create`/`access_resend` explicitly
-  refuse to make one for any key in `MEMBERSHIP_LINKLESS_PERMISSIONS` (lib.php).
+- **Gate:** Admin-only — needs the Admin menu unlocked (same password as Access Control), enforced on
+  the server (`developer.php`'s existing `membership_dev_unlocked()` check); the client-side message is
+  only a shortcut to avoid a round trip. There is no separate permission for this — it was tried as a
+  tracking-only "Send Member Emails" permission and removed again, since only Admin can ever send.
 - **Templates live in code**, not a database: `lib.php` `membership_email_templates()` is the single
   place to add a new one (key, label, subject, body with a `{FirstName}` placeholder, and an optional
   bundled default attachment filename). `src/emails.js`'s `fillTemplate` mirrors the server's

@@ -371,14 +371,9 @@ function membership_login_success($via = 'password') {
 // Four built-in permissions, one per club website. A personal link made under a permission signs the member in to THAT
 // website only (website_login = this Membership Manager; the key is unchanged from when it was called "Website Login").
 const MEMBERSHIP_BUILTIN_PERMISSIONS = ['website_login' => 'Membership Manager', 'carshow' => 'Car Show Manager',
-    'sam' => 'Silent Auction Manager (SAM)', 'vettefest' => 'Vette Fest Manager', 'all_sites' => 'All Websites',
-    'send_emails' => 'Send Member Emails'];
+    'sam' => 'Silent Auction Manager (SAM)', 'vettefest' => 'Vette Fest Manager', 'all_sites' => 'All Websites'];
 // 'all_sites' is the fifth: one link that works for all four websites (see membership_access_check).
 const MEMBERSHIP_ALL_SITE_KEYS = ['website_login', 'carshow', 'sam', 'vettefest'];
-// Permissions tracked for record-keeping only -- who is approved for what -- with no personal sign-in link,
-// because they are not a website to sign in to. Shown in Access Control and approved/revoked like any other
-// permission; access_create / access_resend refuse to make a (meaningless) link for one of these.
-const MEMBERSHIP_LINKLESS_PERMISSIONS = ['send_emails'];
 
 // Where each permission's link opens. The other sites verify the link with sso-verify.php and give a READ-ONLY session.
 const MEMBERSHIP_PERMISSION_SITES = ['carshow' => 'https://etccapps.com/apps/carshow/', 'sam' => 'https://etccapps.com/apps/sam/',

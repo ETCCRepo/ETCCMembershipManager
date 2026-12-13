@@ -335,7 +335,6 @@ if ($action === 'report_email') {
 
 if ($action === 'access_create') {
     $mn = (string)($body['memberNumber'] ?? ''); $pk = (string)($body['permission'] ?? '');
-    if (in_array($pk, MEMBERSHIP_LINKLESS_PERMISSIONS, true)) dev_out(422, ['ok' => false, 'error' => '"' . (membership_permissions()[$pk] ?? $pk) . '" is tracked for record-keeping only — it has no sign-in link.']);
     if ($mn !== '' && $pk !== '') {
         // A link for one approved member + permission: revoked automatically if that approval is removed.
         if (!isset(membership_permissions()[$pk]) || !membership_permission_check($pk, $mn)) dev_out(422, ['ok' => false, 'error' => 'That member is not approved for this permission.']);
@@ -366,7 +365,6 @@ if ($action === 'access_resend') {
         $row = ['memberNumber' => (string)($body['memberNumber'] ?? ''), 'permission' => (string)($body['permission'] ?? '')];
         if ($row['memberNumber'] === '' || $row['permission'] === '') dev_out(422, ['ok' => false, 'error' => 'Missing member or permission.']);
     }
-    if (in_array($row['permission'], MEMBERSHIP_LINKLESS_PERMISSIONS, true)) dev_out(422, ['ok' => false, 'error' => 'That permission is tracked for record-keeping only — it has no sign-in link.']);
     $perms = membership_permissions();
     if (!isset($perms[$row['permission']]) || !membership_permission_check($row['permission'], $row['memberNumber'])) {
         dev_out(422, ['ok' => false, 'error' => 'That member is no longer approved for this permission.']);
