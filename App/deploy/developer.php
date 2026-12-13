@@ -237,7 +237,7 @@ if ($action === 'send_member_email') {
         list($subject, $text, $html) = membership_email_compose($tpl, $m, $logoCid);
         $images = $logoCid ? [$logoCid => [$logoBytes, 'image/png', 'logo.png']] : [];
         $alt = membership_mail_build_signed($text, $html, $images, $attachment ? [$attachment] : []);
-        $r = membership_send_mail($email, $subject, $text, '', '', $alt);
+        $r = membership_send_mail($email, $subject, $text, '', 'etccwebsite.membership@gmail.com', $alt);
         if ($r === true) $sent++; else $failed++;
     }
     $msg = 'Sent to ' . $sent . ' member' . ($sent === 1 ? '' : 's') . '.';
