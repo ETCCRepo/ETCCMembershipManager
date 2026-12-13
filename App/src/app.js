@@ -181,13 +181,28 @@
     renderChartPage();
   }
   function buildTabs() {
-    var tabs = [["dashboard", "Dashboard"], ["renewals", "Renewals"], ["meeting", "Monthly Meeting"], ["members", "Members"], ["maps", "Maps"], ["emails", "Emails"], ["reeder", "Reeder Rewards"], ["access", "Access Control"], ["notloggedin", "Not Logged In"]];
-    var bar = el("div", { class: "tabs no-print", role: "tablist" }, tabs.map(function (t) {
+    // The bar outgrew a single row, so only the most-used tabs stay as their own clickable tab; everything
+    // else moves into a "More" dropdown, which shows the current tab's name (and gets the active look) when
+    // one of ITS tabs is open, so there is no dead end -- the open tab is always named somewhere in the bar.
+    var primary = [["dashboard", "Dashboard"], ["members", "Members"], ["renewals", "Renewals"]];
+    var more = [["meeting", "Monthly Meeting"], ["maps", "Maps"], ["emails", "Emails"], ["reeder", "Reeder Rewards"], ["access", "Access Control"], ["notloggedin", "Not Logged In"]];
+    var moreActive = more.some(function (t) { return t[0] === state.tab; });
+    var kids = primary.map(function (t) {
       var d = el("div", { class: "tab" + (state.tab === t[0] ? " active" : ""), text: t[1], role: "tab", tabindex: "0" });
       d.addEventListener("click", function () { selectTab(t[0]); });
       d.addEventListener("keydown", function (e) { if (e.key === "Enter") selectTab(t[0]); });
       return d;
-    }));
+    });
+    var moreSel = el("select", { class: "tab tab-more" + (moreActive ? " active" : ""), "aria-label": "More tabs" });
+    moreSel.appendChild(el("option", { value: "", text: "More ▾" }));
+    more.forEach(function (t) {
+      var op = el("option", { value: t[0], text: t[1] });
+      if (state.tab === t[0]) op.selected = true;
+      moreSel.appendChild(op);
+    });
+    moreSel.addEventListener("change", function () { if (moreSel.value) selectTab(moreSel.value); });
+    kids.push(moreSel);
+    var bar = el("div", { class: "tabs no-print", role: "tablist" }, kids);
     bar.appendChild(el("span", { class: "spacer" }));
     // The Reeder Rewards and Access Control tabs have their own toolbar buttons and no Members/Households view.
     if (state.tab === "reeder" || state.tab === "access" || state.tab === "notloggedin") return bar;
@@ -1099,6 +1114,7 @@
     var byNumber = {}; pool.forEach(function (m) { byNumber[String(m.memberNumber)] = m; });
     var sampleMember = byNumber[selectedNumbers[0]] || pool[0] || null;
     var filled = ME.fillTemplate(tpl, sampleMember);
+    var previewBody = filled.body + ME.signatureText();
     var attachLine = tpl.attachmentName ? ("Attachment: " + tpl.attachmentName + (tpl.attachmentIsCustom ? " (replaced by an admin)" : " (default)")) : "No attachment on file.";
     var attachRow = [el("span", { text: attachLine })];
     if (tpl.attachmentName) {
@@ -1107,7 +1123,7 @@
     view.appendChild(el("div", { class: "panel" }, [
       el("h3", { text: "Preview" + (sampleMember ? " — as " + (sampleMember.firstName || "") + " " + (sampleMember.lastName || "") + " would see it" : "") }),
       el("div", { class: "hint", text: "Subject: " + filled.subject }),
-      el("pre", { class: "email-preview", text: filled.body }),
+      el("pre", { class: "email-preview", text: previewBody }),
       el("div", { class: "hint" }, attachRow)
     ]));
 

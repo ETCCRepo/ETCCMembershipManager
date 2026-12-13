@@ -679,6 +679,9 @@ test("Emails tab: {FirstName} is filled from the member, or falls back to \"ther
 
   var noMember = E.fillTemplate(tpl, null);
   eq(noMember.subject, "Hi there, a subject");
+
+  assert.ok(E.signatureText().indexOf("Alvin Crown") !== -1);
+  assert.ok(E.signatureText().indexOf("etccwebsite.membership@gmail.com") !== -1);
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

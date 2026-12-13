@@ -93,6 +93,8 @@ footer.app-footer .footer-credit { font-size: clamp(8px, 1.45vw, 11px); }
   border: 2px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; margin-bottom: -2px;
 }
 .tab.active { color: var(--red); border-color: var(--line); border-bottom: 2px solid #fff; background: #fff; }
+.tab-more { appearance: none; -webkit-appearance: none; background: transparent; font-family: inherit; font-size: inherit; }
+.tab-more.active { color: var(--red); border-color: var(--line); border-bottom: 2px solid #fff; background: #fff; }
 .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0 12px; }
 .toolbar input[type=search] {
   padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; min-width: 240px; font-size: 13px; font-family: inherit;

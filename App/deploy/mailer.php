@@ -96,6 +96,25 @@ function membership_mail_build_mixed($text, $attachments) {
     return ['contentType' => "multipart/mixed; boundary=\"$outer\"", 'body' => $body];
 }
 
+// A plain-text + HTML message (one or more inline images, e.g. a signature logo, shown via <img src="cid:name">)
+// that ALSO carries one or more real attachments, e.g. a form to sign and return. Combines
+// membership_mail_build_related (the html/text/inline-image part) with membership_mail_build_mixed's
+// attachment handling: multipart/mixed outer, holding the multipart/related part first, then each attachment.
+// $images = [cid => [bytes, mime, filename]] (inline, referenced from $html); $attachments = [[bytes, mime, filename], ...] (real).
+function membership_mail_build_signed($text, $html, $images, $attachments) {
+    $related = membership_mail_build_related($text, $html, $images);
+    $outer = 'mm_' . bin2hex(random_bytes(8));
+    $enc = function ($s) { return chunk_split(base64_encode((string)$s), 76, "\r\n"); };
+    $body = "--$outer\r\nContent-Type: " . $related['contentType'] . "\r\n\r\n" . $related['body'];
+    foreach ($attachments as $a) {
+        $name = preg_replace('/[^A-Za-z0-9._-]/', '_', (string)$a[2]);
+        $body .= "--$outer\r\nContent-Type: " . $a[1] . "; name=\"$name\"\r\nContent-Transfer-Encoding: base64\r\n" .
+            "Content-Disposition: attachment; filename=\"$name\"\r\n\r\n" . $enc($a[0]);
+    }
+    $body .= "--$outer--\r\n";
+    return ['contentType' => "multipart/mixed; boundary=\"$outer\"", 'body' => $body];
+}
+
 function membership_smtp_send($cfg, $to, $subject, $body, $cc = '', $bcc = '', $alt = null) {
     $host = (string)$cfg['host'];
     $port = (int)($cfg['port'] ?? 465);

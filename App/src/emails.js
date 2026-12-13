@@ -12,7 +12,12 @@
     };
   }
 
-  var api = { fillTemplate: fillTemplate };
+  // Mirrors lib.php membership_email_signature_text() so the client preview matches what actually sends.
+  function signatureText() {
+    return "\n\n----------------------------------------\nAlvin Crown\nETCC Membership Coordinator\nEmail: etccwebsite.membership@gmail.com\nWebsite: https://www.etccwebsite.com/";
+  }
+
+  var api = { fillTemplate: fillTemplate, signatureText: signatureText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else global.MembershipEmails = api;
 })(typeof window !== "undefined" ? window : this);

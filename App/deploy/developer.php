@@ -224,13 +224,19 @@ if ($action === 'send_member_email') {
     $byNumber = [];
     foreach ($all as $m) { $byNumber[(string)($m['memberNumber'] ?? '')] = $m; }
     $attachment = membership_email_resolve_attachment($key, $tpl);
+    // The signature logo (deploy/email-signature-logo.png), inlined into the HTML part if it exists; the
+    // signature still sends fine without it (membership_email_signature_html), just with no image.
+    $logoPath = membership_email_signature_logo_path();
+    $logoCid = null; $logoBytes = null;
+    if (is_file($logoPath) && ($logoBytes = @file_get_contents($logoPath)) !== false) $logoCid = 'mm_sig_logo';
     $sent = 0; $failed = 0; $skipped = 0;
     foreach ($numbers as $mn) {
         $m = $byNumber[$mn] ?? null;
         $email = trim((string)($m['email'] ?? ''));
         if (!$m || $email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) { $skipped++; continue; }
-        list($subject, $text) = membership_email_fill_template($tpl, $m);
-        $alt = $attachment ? membership_mail_build_mixed($text, [$attachment]) : null;
+        list($subject, $text, $html) = membership_email_compose($tpl, $m, $logoCid);
+        $images = $logoCid ? [$logoCid => [$logoBytes, 'image/png', 'logo.png']] : [];
+        $alt = membership_mail_build_signed($text, $html, $images, $attachment ? [$attachment] : []);
         $r = membership_send_mail($email, $subject, $text, '', '', $alt);
         if ($r === true) $sent++; else $failed++;
     }

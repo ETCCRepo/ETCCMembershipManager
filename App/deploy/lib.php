@@ -1662,6 +1662,36 @@ function membership_email_fill_template($tpl, $member) {
     return [$subject, $text];
 }
 
+// The signature every member email ends with, plain text and matching HTML. $logoCid is the Content-ID of the
+// logo image attached inline with membership_mail_build_signed() -- omitted (just no <img>) until a logo file
+// exists (membership_email_signature_logo_path()).
+function membership_email_signature_text() {
+    return "\n\n----------------------------------------\nAlvin Crown\nETCC Membership Coordinator\nEmail: etccwebsite.membership@gmail.com\nWebsite: https://www.etccwebsite.com/";
+}
+
+function membership_email_signature_html($logoCid = null) {
+    $img = $logoCid ? '<p style="margin:10px 0 0"><img src="cid:' . htmlspecialchars($logoCid, ENT_QUOTES) . '" alt="East Tennessee Corvette Club" style="max-width:160px;height:auto;border:0"></p>' : '';
+    return '<hr style="border:none;border-top:1px solid #ccc;margin:18px 0 10px">' .
+        '<p style="margin:0;font:14px/1.5 system-ui,Arial,sans-serif;color:#1a1a1a"><b>Alvin Crown</b><br>' .
+        'ETCC Membership Coordinator<br>' .
+        'Email: <a href="mailto:etccwebsite.membership@gmail.com">etccwebsite.membership@gmail.com</a><br>' .
+        'Website: <a href="https://www.etccwebsite.com/">https://www.etccwebsite.com/</a></p>' . $img;
+}
+
+// Where the bundled signature logo lives (deploy/email-signature-logo.png); null-safe -- the signature is sent
+// without an image until this file exists.
+function membership_email_signature_logo_path() { return __DIR__ . '/email-signature-logo.png'; }
+
+// [subject, plainText, html] for one member: $tpl's wording filled in, the signature appended to both bodies.
+// $logoCid is passed through to membership_email_signature_html (null if there is no logo file to inline).
+function membership_email_compose($tpl, $member, $logoCid = null) {
+    list($subject, $body) = membership_email_fill_template($tpl, $member);
+    $text = $body . membership_email_signature_text();
+    $html = '<div style="font:15px/1.6 system-ui,Arial,sans-serif;color:#1a1a1a;white-space:pre-wrap">' .
+        htmlspecialchars($body, ENT_QUOTES) . '</div>' . membership_email_signature_html($logoCid);
+    return [$subject, $text, $html];
+}
+
 // Where an admin-uploaded replacement attachment is kept, one file per template key, outside git (like the rest
 // of data/) so changing the paperwork never needs a code deploy. membership_email_attachment_meta_file() also
 // remembers the original filename/MIME/size shown in the Emails tab.
