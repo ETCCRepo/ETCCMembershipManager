@@ -181,27 +181,33 @@
     renderChartPage();
   }
   function buildTabs() {
-    // The bar outgrew a single row, so only the most-used tabs stay as their own clickable tab; everything
-    // else moves into a "More" dropdown, which shows the current tab's name (and gets the active look) when
-    // one of ITS tabs is open, so there is no dead end -- the open tab is always named somewhere in the bar.
-    var primary = [["dashboard", "Dashboard"], ["members", "Members"], ["renewals", "Renewals"]];
-    var more = [["meeting", "Monthly Meeting"], ["maps", "Maps"], ["emails", "Emails"], ["reeder", "Reeder Rewards"], ["access", "Access Control"], ["notloggedin", "Not Logged In"]];
-    var moreActive = more.some(function (t) { return t[0] === state.tab; });
-    var kids = primary.map(function (t) {
-      var d = el("div", { class: "tab" + (state.tab === t[0] ? " active" : ""), text: t[1], role: "tab", tabindex: "0" });
-      d.addEventListener("click", function () { selectTab(t[0]); });
-      d.addEventListener("keydown", function (e) { if (e.key === "Enter") selectTab(t[0]); });
-      return d;
+    // The bar outgrew a single row: Dashboard stays its own tab (the home view); everything else is grouped
+    // into a few category dropdowns. Each dropdown shows its group name until one of ITS tabs is open, then
+    // shows that tab's name (and gets the active look), so the open tab is always named somewhere in the bar.
+    var groups = [
+      { label: "Dashboard", solo: "dashboard" },
+      { label: "Membership", tabs: [["members", "Members"], ["maps", "Maps"], ["emails", "Emails"], ["reeder", "Reeder Rewards"]] },
+      { label: "Reports", tabs: [["renewals", "Renewals"], ["meeting", "Monthly Meeting"]] },
+      { label: "Admin", tabs: [["access", "Access Control"], ["notloggedin", "Not Logged In"]] }
+    ];
+    var kids = groups.map(function (g) {
+      if (g.solo) {
+        var d = el("div", { class: "tab" + (state.tab === g.solo ? " active" : ""), text: g.label, role: "tab", tabindex: "0" });
+        d.addEventListener("click", function () { selectTab(g.solo); });
+        d.addEventListener("keydown", function (e) { if (e.key === "Enter") selectTab(g.solo); });
+        return d;
+      }
+      var current = g.tabs.filter(function (t) { return t[0] === state.tab; })[0];
+      var sel = el("select", { class: "tab tab-group" + (current ? " active" : ""), "aria-label": g.label + " tabs" });
+      sel.appendChild(el("option", { value: "", text: g.label + " ▾" }));
+      g.tabs.forEach(function (t) {
+        var op = el("option", { value: t[0], text: t[1] });
+        if (state.tab === t[0]) op.selected = true;
+        sel.appendChild(op);
+      });
+      sel.addEventListener("change", function () { if (sel.value) selectTab(sel.value); });
+      return sel;
     });
-    var moreSel = el("select", { class: "tab tab-more" + (moreActive ? " active" : ""), "aria-label": "More tabs" });
-    moreSel.appendChild(el("option", { value: "", text: "More ▾" }));
-    more.forEach(function (t) {
-      var op = el("option", { value: t[0], text: t[1] });
-      if (state.tab === t[0]) op.selected = true;
-      moreSel.appendChild(op);
-    });
-    moreSel.addEventListener("change", function () { if (moreSel.value) selectTab(moreSel.value); });
-    kids.push(moreSel);
     var bar = el("div", { class: "tabs no-print", role: "tablist" }, kids);
     bar.appendChild(el("span", { class: "spacer" }));
     // The Reeder Rewards and Access Control tabs have their own toolbar buttons and no Members/Households view.
