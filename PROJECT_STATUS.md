@@ -1,6 +1,6 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-13 (fourth session, end of session) — reworded the insurance waiver job's email: a found-but-unattached PDF is now described as "found" rather than "waiting for review" (less confusing, since it isn't an action item). Checkpointed (live v2026.12.13.12.56, checkpoint `370059b`).
+**Last updated:** 2026-12-15 (fifth session, end of session) — Access Control UI pass: each permission's header is now "Permission: X Website" with Rename (now "Edit")/Delete and the roster search all on one line, row action buttons no longer wrap, the Admin page's cards are narrower (1100px), and the access table itself was shrunk to fit without scrolling. Delete is now offered for every permission, including the five built-ins (the server still refuses to delete those). Checkpointed (live v2026.12.15.05.35, checkpoint `d379306`).
 
 ## What this is
 
@@ -22,6 +22,41 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-15 (fifth session) — Access Control UI pass (one-line headers, narrower Admin cards, Edit/Delete for all permissions)
+
+Series of small UI fixes to the Admin page's Access Control section and the Admin page layout
+generally, driven by screenshots the owner sent over several turns in one sitting.
+
+- **Permission headers:** each now reads "Permission: &lt;label&gt; Website" (e.g. "Permission: Car Show
+  Manager Website") with the header, the Edit/Delete buttons and the roster search box all in one
+  flex row (`App/src/app.js`, the `headToolbar` div built in the `buildDeveloperView` permissions
+  section — previously the header, buttons and search were three separate stacked rows).
+- **"Rename" renamed to "Edit"**, and the **Delete button now shows for every permission**, not
+  just custom ones — the client-side `if (!perm.builtin)` gate around it was removed. This is safe:
+  `lib.php`'s `membership_permission_delete()` already refuses to delete a key in
+  `MEMBERSHIP_BUILTIN_PERMISSIONS` server-side ("That permission cannot be deleted."), so the UI
+  change can't actually break the five built-in permissions (Membership Manager, Car Show, SAM,
+  Vette Fest, All Websites).
+- **Admin page cards narrowed:** `.pw-form.wide.xwide` and `.dev-view .panel.collapsible` / `.dev-group`
+  max-width dropped from 1500px to 1100px (`styles.css`) — the Admin page's cards had been
+  uncomfortably wide (near full-bleed on a normal monitor).
+- **Row action buttons kept on one line:** `table.grid td.actions-cell` changed from a fixed
+  220-260px wrapping column to `white-space: nowrap; width: 1%` so the Create link/Email
+  link/Revoke/Delete buttons in the access-history table stay in one row (the table itself scrolls
+  horizontally inside `.tablewrap` if needed, rather than the buttons wrapping to two lines).
+- **Access Control's own table shrunk to fit the narrower cards:** that table has ten columns
+  (Name/Email/Member #/Approved/Link created/Last used/Uses/Link status/Link revoked/actions) and
+  no longer fit in 1100px without scrolling even with the nowrap fix above. Gave it a dedicated
+  `access-table` class (added to the `table.grid static` built in the permissions section) with
+  tighter padding, smaller font (11.5px) and a narrower, wrapping actions column — the owner chose
+  "shrink columns/font to fit" over widening the card or leaving the scrollbar when asked directly.
+- Tested (94/94) after every change, built and FTP-deployed each increment live, then ran
+  `/ETCCMMAll` to checkpoint (rebuild v2026.12.15.05.35) and push everything.
+- Commits this session: `52d527f` (search next to Rename, one-line action buttons, narrower
+  cards), `27f4c0d` (access-table shrink, Rename->Edit, Delete for all), `d379306` (checkpoint).
+- `_smoke4/` leftover scratch directory is still present at the repo root (open item from an
+  earlier session; still not deleted).
 
 ### 2026-12-13 (fourth session) — Waiver job email wording fix
 
