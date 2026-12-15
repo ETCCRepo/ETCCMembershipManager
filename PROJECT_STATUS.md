@@ -1,6 +1,6 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-15 (fifth session, end of session) — Access Control UI pass: each permission's header is now "Permission: X Website" with Rename (now "Edit")/Delete and the roster search all on one line, row action buttons no longer wrap, the Admin page's cards are narrower (1100px), and the access table itself was shrunk to fit without scrolling. Delete is now offered for every permission, including the five built-ins (the server still refuses to delete those). Checkpointed (live v2026.12.15.05.35, checkpoint `d379306`).
+**Last updated:** 2026-12-15 (sixth session, end of session) — follow-on Admin/UI polish pass: renewal-date help icons, Data Import "keep N days" setting (manual import card hidden, not deleted), Install on another PC moved and renamed, Logout Admin, and a Maps tab pass (click any dot/heat/cluster point for member names; fixed a real Leaflet bug that was breaking Cluster-mode marker pins). Checkpointed (live v2026.12.15.06.21, checkpoint `1d16043`).
 
 ## What this is
 
@@ -22,6 +22,54 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-15 (sixth session) — Renewal help icons, Data Import retention, Admin reshuffle, Maps names + marker-pin bug fix
+
+Same-day follow-on to the Access Control pass below, driven by more owner screenshots/questions.
+
+- **Renewal date help icons:** "Membership renew snapshot" and "New member auto renewal" each got a
+  `?` help-icon (new `.help-icon` CSS, title-attribute tooltip) explaining what the date drives
+  (`App/src/app.js`'s renewal-dates form). The "Add YYYY renewal dates" button's label is now the
+  static "Add Next Year renewal dates" instead of a specific year (was going stale wording-wise once
+  pressed).
+- **Data Import (the "Daily sync" card) gained a "Keep recent runs for N days" setting** —
+  `syncPurgeDays` added to `membership_settings_defaults()`/`membership_setting_valid()` in `lib.php`,
+  applied in `membership_sync_log_add()`/`membership_sync_log_read()` via the existing
+  `membership_history_purge()` helper (same one the waiver job uses), wired through
+  `membership_sync_schedule()`'s `purgeDays` field and `developer.php`'s `save_settings` action. The
+  **manual "Import ClubExpress membership data" card was removed from the Admin menu** (per the
+  owner's explicit choice, its underlying code — `buildImportView()`, `readFile`, `importPreview`,
+  `importResult`, `members-import.php` — was kept in place, just unreachable, in case it's wanted
+  again later).
+- **Admin reshuffle:** "Run on another PC" renamed to **"Install on another PC"** and moved from
+  "Membership data" into "Passwords and system". The old "🔒 Lock Admin menu" button is now
+  **"🔒 Logout Admin"** and, on click, also sends you back to the Dashboard (`selectTab("dashboard")`)
+  instead of leaving the now-relocked Admin page open.
+- **Maps tab — names on click:** every dot, heat-map point and cluster marker now opens a popup
+  listing the members there on click (`src/maps.js`'s `pointsForRows`/`aggregateByZip` now carry each
+  point's name; `app.js`'s `namesPopupEl()` builds the popup with `el()`, never `innerHTML`, so a
+  name with odd characters can't be read as markup). This is a deliberate, owner-confirmed exception
+  to the tab's original "aggregate only, no names" design — names are visible to any signed-in member
+  who opens Maps, not just Admin; see the updated "Maps tab" section of `App/deploy/README.md`.
+  Heat mode's actual heat layer has no click target, so an invisible same-sized circle marker per ZIP
+  sits on top just to catch the click.
+- **Found and fixed a real bug** while verifying the above in a local smoke test (mocked member
+  data served over a throwaway local HTTP server, not the live site): Cluster-mode's individual
+  (non-clustered) marker pins rendered as the browser's broken-image placeholder. Root cause: Leaflet
+  auto-probes an icon base path from its own CSS file's folder (`maps/images/`) and — because its
+  internal check is `this.options.imagePath || Icon.Default.imagePath`, where an empty-string
+  *instance* option is falsy — our attempted `mergeOptions({imagePath: ""})` fix didn't suppress that
+  probe; it still won and got prepended to our `iconUrl`, doubling the path
+  (`maps/images/maps/marker-icon.png`, 404). Fixed by setting `L.Icon.Default.imagePath = "maps/"` as
+  a **static** property instead (not through `mergeOptions`), confirmed fixed via the same local smoke
+  test's network log. This was very likely also the cause of an earlier owner screenshot showing
+  broken "Mark" icons on the live Maps tab — not a stale-cache issue as first suspected.
+- Tested (94/94 Node tests, including a small `maps.js` test extension asserting sorted names) after
+  every change, built and FTP-deployed each increment live, then ran `/ETCCMMAll` (checkpoint
+  v2026.12.15.06.21, commit `1d16043`).
+- Commits this session: `9513d9e`, `b428aab`, `ba6586b`, `0e8592e`, `dc43d5b`, `810a72f`, `1d16043`.
+- `_smoke4/` leftover scratch directory (from an earlier session) is still present at the repo root;
+  still not deleted.
 
 ### 2026-12-15 (fifth session) — Access Control UI pass (one-line headers, narrower Admin cards, Edit/Delete for all permissions)
 
