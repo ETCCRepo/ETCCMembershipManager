@@ -434,13 +434,15 @@
   }
 
   // ---------- Dashboard ----------
-  function kpi(label, value, sub, onClick) {
+  function kpi(label, value, sub, onClick, help) {
+    var labelEl = el("div", { class: "kpi-label", text: label });
+    if (help) labelEl.appendChild(el("span", { class: "help-icon", tabindex: "0", text: "?", title: help }));
     var d = el("div", { class: "kpi" + (onClick ? " click" : ""), tabindex: onClick ? "0" : null, role: onClick ? "button" : null }, [
-      el("div", { class: "kpi-label", text: label }), el("div", { class: "kpi-value", text: String(value) }), el("div", { class: "kpi-sub", text: sub || "" })
+      labelEl, el("div", { class: "kpi-value", text: String(value) }), el("div", { class: "kpi-sub", text: sub || "" })
     ]);
     if (onClick) {
-      d.addEventListener("click", onClick);
-      d.addEventListener("keydown", function (e) { if (e.key === "Enter") onClick(); });
+      d.addEventListener("click", function (e) { if (!(e.target.closest && e.target.closest(".help-icon"))) onClick(); });
+      d.addEventListener("keydown", function (e) { if (e.key === "Enter" && !(e.target.closest && e.target.closest(".help-icon"))) onClick(); });
     }
     return d;
   }
@@ -548,7 +550,7 @@
     var during = renewalTiming(rrAll.pool, function (m) { return m.lastRenewalDate; }, function (m) { return m.expirationDate; }, rc).during
       .sort(function (x, y) { return (x.lastName || "").localeCompare(y.lastName || "", undefined, { sensitivity: "base" }) || (x.firstName || "").localeCompare(y.firstName || "", undefined, { sensitivity: "base" }); });
     var renewals = el("div", { class: "kpi-grid", style: "display:flex;flex-wrap:wrap" });
-    var duringCard = oneLineCard(kpi("Renewed during the renewal period", mmhh(during), "on time · % of members/households in the renewal pool", function () { openList("Renewed during the renewal period", during); }),
+    var duringCard = oneLineCard(kpi("Renewed during the renewal period", mmhh(during), "on time · % of members/households in the renewal pool", function () { openList("Renewed during the renewal period", during); }, "Only members who were already in the renewal pool before the window opened. A new member who joined after the New Member Auto Renewal start date isn't part of this count — they're auto-renewed and shown in their own card instead."),
       pct(during.length, rrAll.pool.length) + "/" + pct(R.householdTotal(during), R.householdTotal(rrAll.pool)));
     duringCard.style.flex = "0 0 auto";
     renewals.appendChild(duringCard);
@@ -644,13 +646,24 @@
     var neverRenewed = rate.pool.filter(function (m) { return !String(m.lastRenewalDate || "").trim(); });
     function poolPct(list) { return pct(list.length, rate.pool.length) + "/" + pct(R.householdTotal(list), R.householdTotal(rate.pool)); }
     [["New member auto renewal", autoRenewed, "joined after " + L.formatDate(c.cutoff) + ": renewed automatically"],
-     ["Renewed during the renewal period", tm.during, "on time · % of members/households in the renewal pool", poolPct(tm.during)],
+     ["Renewed during the renewal period", tm.during, "on time · % of members/households in the renewal pool", poolPct(tm.during), "Only members already in the renewal pool before the window opened. A new member who joined after the New Member Auto Renewal start date isn't part of this count — they're auto-renewed and shown in the New Member Auto Renewal card instead."],
      ["Renewed late", tm.late, "the month after the renewal period · % of members/households in the renewal pool", poolPct(tm.late)],
      ["Renewed after expiring", tm.expired, "two or more months after the renewal period · % of members/households in the renewal pool", poolPct(tm.expired)]].forEach(function (c) {
-      var card = kpi(c[0], mmhh(c[1]), c[2], function () { openList(c[0], byName(c[1])); });
+      var card = kpi(c[0], mmhh(c[1]), c[2], function () { openList(c[0], byName(c[1])); }, c[4]);
       oneLineCard(card, c[3]);
       tgrid.appendChild(card);
     });
+    // New members (auto-renewed) plus members who renewed on time during the window -- everyone who is
+    // current for this renewal year without having lapsed, as a share of everyone in this cycle (the
+    // renewal pool plus the new members outside it).
+    var totalNewRenewed = autoRenewed.concat(tm.during);
+    var cycleTotal = rate.pool.length + autoRenewed.length, cycleHouseholds = R.householdTotal(rate.pool) + R.householdTotal(autoRenewed);
+    var totalCard = kpi("Total members new & renewed", mmhh(totalNewRenewed),
+      "new members plus on-time renewals · % of members/households in this renewal year",
+      function () { openList("Total members new & renewed", byName(totalNewRenewed)); },
+      "New Member Auto Renewal plus Renewed During The Renewal Period -- the same two counts added together.");
+    oneLineCard(totalCard, pct(totalNewRenewed.length, cycleTotal) + "/" + pct(R.householdTotal(totalNewRenewed), cycleHouseholds));
+    tgrid.appendChild(totalCard);
     view.appendChild(el("h3", { class: "kpi-group", text: "This renewal year: renewals that run to " + L.formatDate(c.target) }));
     view.appendChild(tgrid);
     function listLink(text, title, list, primary) {
