@@ -113,7 +113,7 @@ $data = membership_read_json(membership_members_file(), []);
 $members = isset($data['members']) && is_array($data['members']) ? $data['members'] : [];
 $importLog = array_reverse(membership_read_json(membership_import_log_file(), []));
 
-$siteConfig = ['importUrl' => 'members-import.php', 'logoutUrl' => 'logout.php', 'developerUrl' => 'developer.php', 'csrf' => membership_csrf_token()];
+$siteConfig = ['importUrl' => 'members-import.php', 'logoutUrl' => 'logout.php', 'developerUrl' => 'developer.php', 'csrf' => membership_csrf_token(), 'hasMemberPermission' => membership_viewer_has_member_permission()];
 $siteConfigScript = "<script>window.__membershipSite = " . membership_safe_inline_json($siteConfig) . ";</script>\n";
 $bundle = str_replace('<head>', "<head>\n" . $siteConfigScript, $bundle);
 

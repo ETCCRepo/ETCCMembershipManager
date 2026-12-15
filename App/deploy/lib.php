@@ -771,6 +771,13 @@ function membership_access_check($token, $site = 'website_login') {
     });
 }
 
+// True only when the current sign-in is a personal access link approved under the Membership Manager
+// Website permission (or All Websites, which covers it too) -- as opposed to the shared site password,
+// which lets anyone with it in without being individually approved for that permission.
+function membership_viewer_has_member_permission() {
+    return strpos((string)($_SESSION['membership_auth_via'] ?? ''), 'link:') === 0;
+}
+
 function membership_is_authenticated() {
     return !empty($_SESSION['membership_authenticated'])
         && ($_SESSION['membership_auth_version'] ?? -1) === membership_site_version();

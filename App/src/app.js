@@ -910,6 +910,11 @@
     var toolbar = el("div", { class: "toolbar" }, [search, countEl, el("span", { class: "spacer" }), exp]);
     view.appendChild(toolbar);
     var columns = L.visibleColumns(state.members);
+    // Street address is only for someone individually approved for the Membership Manager permission
+    // (a personal access link), not for anyone who only has the shared site password.
+    if (!(window.__membershipSite && window.__membershipSite.hasMemberPermission)) {
+      columns = columns.filter(function (c) { return c.key !== "address"; });
+    }
     // One checkbox column per permission -- only once the Admin menu has been unlocked this session (that is
     // the only time the server sends who is approved for what).
     var permHas = {};
@@ -2282,7 +2287,7 @@
 
       if (!perm.approved.length) sec.appendChild(el("div", { class: "hint", text: "Nobody is approved yet." }));
       else sec.appendChild(el("div", { class: "tablewrap" }, [tkEnhanceTable(el("table", { class: "grid static access-table" }, [
-        el("thead", {}, [el("tr", {}, ["Name", "Email", "Member #", "Approved", "Link created", "Last used", "Uses", "Link status", "Link revoked", ""].map(function (h) { return el("th", { text: h }); }))]),
+        el("thead", {}, [el("tr", {}, ["Name", "Email", "Mbr #", "Approved", "Created", "Used", "Uses", "Status", "Revoked", ""].map(function (h) { return el("th", { text: h }); }))]),
         el("tbody", {}, perm.approved.map(function (r) {
           // This member's sign-in link(s) for this permission, rolled up into one row.
           var mine = (state.dev.accessLinks || []).filter(function (l) { return String(l.memberNumber) === String(r.memberNumber) && l.permission === perm.key; });
@@ -2338,7 +2343,7 @@
           });
           btns.push(delEntryBtn);
           var cellsText = [r.name, r.email, r.memberNumber, fmtDateTime(r.addedAt), created ? fmtDateTime(created) : "", lastUsed ? fmtDateTime(lastUsed) : (mine.length ? "never" : ""), mine.length ? String(uses) : "", status, status === "Revoked" && linkRevoked ? fmtDateTime(linkRevoked) : ""];
-          var tds = cellsText.map(function (c) { return el("td", { text: String(c) }); });
+          var tds = cellsText.map(function (c, i) { return i === 1 ? el("td", { text: String(c), class: "clip", title: String(c) }) : el("td", { text: String(c) }); });
           var actions = el("td", { class: "actions-cell" }, []);
           btns.forEach(function (b, i) { if (i) actions.appendChild(document.createTextNode(" ")); actions.appendChild(b); });
           return el("tr", {}, tds.concat([actions]));
