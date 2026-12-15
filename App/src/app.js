@@ -2267,7 +2267,7 @@
         }).catch(function () { delBtn.disabled = false; window.alert("Could not reach the server. Nothing was changed."); });
       });
       var headBtns = [renameBtn, delBtn];
-      var headToolbar = el("div", { class: "toolbar" }, [el("h4", { text: "Permission: " + perm.label + " Website", style: "margin:0" })].concat(headBtns));
+      var headToolbar = el("div", { class: "toolbar" }, [el("h4", { text: "Permission: " + perm.label, style: "margin:0" })].concat(headBtns));
       var sec = el("div", { class: "permission-section" }, [headToolbar]);
       var approvedByNumber = {};
       perm.approved.forEach(function (r) { if (!r.revoked) approvedByNumber[r.memberNumber] = r; });
