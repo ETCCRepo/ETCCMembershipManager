@@ -338,6 +338,13 @@ body.report-open .modal-backdrop.top { z-index: 430; }
 .pw-form.wide.xwide { max-width: 1100px; }
 table.grid td.actions-cell { white-space: nowrap; width: 1%; }
 
+/* Access Control's table has too many columns for the narrower Admin cards; shrink type and
+   padding, and let the action buttons wrap to two rows instead of forcing a wide scroll. */
+table.grid.access-table { font-size: 11.5px; }
+table.grid.access-table th, table.grid.access-table td { padding: 4px 6px; }
+table.grid.access-table td.actions-cell { white-space: normal; width: 150px; min-width: 150px; line-height: 2; }
+table.grid.access-table .btn { padding: 4px 7px; font-size: 11px; }
+
 /* Admin menu: group headings, and every section the same width */
 .dev-view .panel.collapsible, .dev-view .dev-group { max-width: 1100px; }
 .dev-view .dev-group { margin: 22px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }

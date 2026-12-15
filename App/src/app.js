@@ -2219,24 +2219,21 @@
     addPermBtn.addEventListener("click", function () { if (newPerm.value.trim()) savePerm(null, newPerm.value, addPermBtn); });
     pmBox.appendChild(el("div", { class: "toolbar" }, [newPerm, addPermBtn]));
     perms.forEach(function (perm) {
-      var renameBtn = el("button", { class: "btn", type: "button" }, ["Rename"]);
+      var renameBtn = el("button", { class: "btn", type: "button" }, ["Edit"]);
       renameBtn.addEventListener("click", function () {
         var n = window.prompt("New name for this permission:", perm.label);
         if (n !== null && n.trim() && n.trim() !== perm.label) savePerm(perm.key, n, renameBtn);
       });
-      var headBtns = [renameBtn];
-      if (!perm.builtin) {
-        var delBtn = el("button", { class: "btn", type: "button" }, ["Delete"]);
-        delBtn.addEventListener("click", function () {
-          if (!window.confirm("Delete the permission \"" + perm.label + "\"? Its approved list is removed and every sign-in link it issued stops working. This cannot be undone.")) return;
-          delBtn.disabled = true;
-          devApi("permission_delete", { permission: perm.key }).then(function (j) {
-            delBtn.disabled = false;
-            if (j && j.ok) applyDev(j, true); else window.alert((j && j.error) || "Could not delete it.");
-          }).catch(function () { delBtn.disabled = false; window.alert("Could not reach the server. Nothing was changed."); });
-        });
-        headBtns.push(delBtn);
-      }
+      var delBtn = el("button", { class: "btn", type: "button" }, ["Delete"]);
+      delBtn.addEventListener("click", function () {
+        if (!window.confirm("Delete the permission \"" + perm.label + "\"? Its approved list is removed and every sign-in link it issued stops working. This cannot be undone.")) return;
+        delBtn.disabled = true;
+        devApi("permission_delete", { permission: perm.key }).then(function (j) {
+          delBtn.disabled = false;
+          if (j && j.ok) applyDev(j, true); else window.alert((j && j.error) || "Could not delete it.");
+        }).catch(function () { delBtn.disabled = false; window.alert("Could not reach the server. Nothing was changed."); });
+      });
+      var headBtns = [renameBtn, delBtn];
       var headToolbar = el("div", { class: "toolbar" }, [el("h4", { text: "Permission: " + perm.label + " Website", style: "margin:0" })].concat(headBtns));
       var sec = el("div", { class: "permission-section" }, [headToolbar]);
       var approvedByNumber = {};
@@ -2251,7 +2248,7 @@
       }
 
       if (!perm.approved.length) sec.appendChild(el("div", { class: "hint", text: "Nobody is approved yet." }));
-      else sec.appendChild(el("div", { class: "tablewrap" }, [tkEnhanceTable(el("table", { class: "grid static" }, [
+      else sec.appendChild(el("div", { class: "tablewrap" }, [tkEnhanceTable(el("table", { class: "grid static access-table" }, [
         el("thead", {}, [el("tr", {}, ["Name", "Email", "Member #", "Approved", "Link created", "Last used", "Uses", "Link status", "Link revoked", ""].map(function (h) { return el("th", { text: h }); }))]),
         el("tbody", {}, perm.approved.map(function (r) {
           // This member's sign-in link(s) for this permission, rolled up into one row.
