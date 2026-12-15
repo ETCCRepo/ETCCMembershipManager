@@ -2482,9 +2482,10 @@ function membership_waiver_finish($ok, $saved, $error = '', $stats = []) {
     if (!$ok) $message = trim($message . ' ' . (membership_clean_str($error) ?: 'The download failed.'));
     $sent = 0; // kept in each history row (it once counted the separate notice email, which no longer exists)
     $message = mb_substr(trim($message), 0, 500);
-    // With "only when a waiver email is found" on, a successful run that found none sends no result email. A failed run still
-    // does (per the result email setting), because a failure is worth knowing about even when nothing was found.
-    $quiet = $set['onlyWhenFound'] && $ok && $emails === 0;
+    // With "only when something is found" on, a successful run that added nothing new sends no result email -- even if a
+    // waiver email came in, if it didn't yield a new PDF, a new profile match, or a newly filed form, there is nothing to
+    // act on. A failed run still emails (per the result email setting), because a failure is worth knowing about regardless.
+    $quiet = $set['onlyWhenFound'] && $ok && $saved === 0 && !$added && !$filed;
     // ONE email per run: the job result email (Job result email setting) carries the count, any error and how to fix it,
     // and the names and links. Admin-only content, so its list is for people allowed to see member names.
     $review = $saved > 0 ? "\n" . $saved . " new waiver PDF" . ($saved === 1 ? '' : 's') . " found. They are saved in the insurance waiver folder on the club computer and matched to members by file name; any not attached are listed below.\n" : '';
