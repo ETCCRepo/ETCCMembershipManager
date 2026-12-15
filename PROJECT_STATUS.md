@@ -1,6 +1,6 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-15 (seventh session, end of session) — permission-name cleanup, access-history table fit, and a new Members-directory rule: the Address column always shows its header but only shows data (table, detail popup, both CSV exports) to a Membership Manager permission link or an unlocked Admin — plus a real bug fix so an already-unlocked Admin sees it immediately instead of only after revisiting the Admin page. Checkpointed (live v2026.12.15.06.54, checkpoint `c3f5cc7`).
+**Last updated:** 2026-12-15 (eighth session, end of session) — Renewals tab additions: a help icon on "Renewed during the renewal period" explaining its new-member exclusion, and a new "Total members new & renewed" card (New Member Auto Renewal + Renewed During The Renewal Period combined), placed right after the "Renewed during" card. Checkpointed (live v2026.12.15.12.37, checkpoint `9e40e86`).
 
 ## What this is
 
@@ -22,6 +22,27 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-15 (eighth session) — Renewals tab: new-member-exclusion help icon, Total members new & renewed card
+
+Driven by the owner asking what "Renewed during the renewal period" actually counts.
+
+- Clarified (`reports.js`'s `renewalRate`/`inCycleRow`, `renewalTiming`): "Renewed during the
+  renewal period" does **not** include new members who joined this year — anyone who joined
+  after that cycle's New Member Auto Renewal cutoff is excluded from the renewal pool entirely
+  (`inCycleRow`'s `!(join && join > c.cutoff)` check) and is counted instead in the separate
+  "New member auto renewal" card.
+- `kpi()` in `app.js` now takes an optional 5th `help` argument that appends a `?` help-icon
+  to the card's label (click/keydown guarded so it doesn't also trigger the card's own
+  click-through). Used on "Renewed during the renewal period" to say so explicitly.
+- Added a new **"Total members new & renewed"** card on the Renewals tab: New Member Auto
+  Renewal's list plus Renewed During The Renewal Period's list, combined, with its own
+  percentage against the combined pool (renewal pool + new members). Placed right after
+  "Renewed during the renewal period" per the owner's follow-up (cards read in a natural
+  New → Renewed-during → Total → Late → Expired order).
+- Tested (94/94) and deployed live after each increment, then ran `/ETCCMMAll` (checkpoint
+  v2026.12.15.12.37, commit `9e40e86`, pushed).
+- Commits this session: `fc30242`, `5cb9b37`, `9e40e86`.
 
 ### 2026-12-15 (seventh session) — Permission-name cleanup, access-table fit, Address column gated by permission
 
