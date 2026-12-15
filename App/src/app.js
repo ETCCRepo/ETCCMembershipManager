@@ -282,8 +282,11 @@
     document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
+  // Addresses show for someone individually approved for the Membership Manager permission, or for an
+  // unlocked Admin (who can already see everything else about a member in the Developer menu).
+  function canSeeAddresses() { return !!(state.dev.unlocked || (window.__membershipSite && window.__membershipSite.hasMemberPermission)); }
   function memberRows(members, hasMemberPerm) {
-    if (hasMemberPerm === undefined) hasMemberPerm = !!(window.__membershipSite && window.__membershipSite.hasMemberPermission);
+    if (hasMemberPerm === undefined) hasMemberPerm = canSeeAddresses();
     var cols = L.MEMBER_COLUMNS;
     return { header: cols.map(function (c) { return c.label; }), rows: members.map(function (m) { return cols.map(function (c) { return c.key === "address" && !hasMemberPerm ? "" : L.displayValue(m, c); }); }) };
   }
@@ -335,7 +338,7 @@
     var m = state.detailMember;
     if (!m) return;
     function close() { state.detailMember = null; renderDetailModal(); }
-    var hasMemberPerm = !!(window.__membershipSite && window.__membershipSite.hasMemberPermission);
+    var hasMemberPerm = canSeeAddresses();
     var known = el("div", { class: "detail-grid" });
     L.MEMBER_COLUMNS.forEach(function (c) {
       if (c.key === "address" && !hasMemberPerm) return;
@@ -916,7 +919,7 @@
     // Street address is only for someone individually approved for the Membership Manager permission
     // (a personal access link), not for anyone who only has the shared site password. The column header
     // always shows, with a ? explaining why the data is blank, so its absence isn't mistaken for missing data.
-    var hasMemberPerm = !!(window.__membershipSite && window.__membershipSite.hasMemberPermission);
+    var hasMemberPerm = canSeeAddresses();
     // One checkbox column per permission -- only once the Admin menu has been unlocked this session (that is
     // the only time the server sends who is approved for what).
     var permHas = {};
@@ -960,7 +963,7 @@
         getChecked: function () { return state.colChecked[c.key] || null; },
         setChecked: function (set) { if (set) state.colChecked[c.key] = set; else delete state.colChecked[c.key]; renderBody(); refreshHeads(); }
       }));
-      if (c.key === "address") th.appendChild(el("span", { class: "help-icon", tabindex: "0", text: "?", title: "Shown only to someone individually approved for the Membership Manager permission (a personal access link), not to anyone signed in with only the shared site password." }));
+      if (c.key === "address") th.appendChild(el("span", { class: "help-icon", tabindex: "0", text: "?", title: "Shown only to someone individually approved for the Membership Manager permission (a personal access link) or an unlocked Admin, not to anyone signed in with only the shared site password." }));
       headRow.appendChild(th);
     });
     thead.appendChild(headRow);
