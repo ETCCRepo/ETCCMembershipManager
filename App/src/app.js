@@ -2001,9 +2001,6 @@
     adminSec.renewal = makeCollapsible(rForm, "dev:renewal");
     rPreview();
 
-    // Import members (moved here from its own tab): file -> preview -> confirm, plus the import history.
-    adminSec.importMembers = buildImportView();
-
     // Recovery email: how "Forgot password" links are delivered, with a safe way to test it.
     var mail = state.dev.mail || {};
     var mailBox = el("div", { class: "panel pw-form" }, [el("h3", { text: "Recovery email" }),
@@ -2093,6 +2090,7 @@
     var tInput = el("input", { type: "time", value: sc.time || "06:30", "aria-label": "Data import time" });
     var tStart = el("input", { type: "date", value: sc.start || "", "aria-label": "Schedule start date (optional)" });
     var tEnd = el("input", { type: "date", value: sc.end || "", "aria-label": "Schedule end date (optional)" });
+    var tPurge = el("input", { type: "number", min: "0", max: "3650", "aria-label": "Delete recent runs older than this many days", style: "width:80px" }); tPurge.value = sc.purgeDays || 0;
     var tSave = el("button", { class: "btn", type: "button" }, ["Save schedule"]);
     var tMsg = el("div", { class: "hint", role: "status" });
     function tSync() { tInput.style.display = tFreq.value === "daily" ? "" : "none"; }
@@ -2101,7 +2099,7 @@
       if (tFreq.value === "daily" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(tInput.value)) { tMsg.className = "errors"; tMsg.textContent = "Choose a time of day."; return; }
       if (tStart.value && tEnd.value && tEnd.value < tStart.value) { tMsg.className = "errors"; tMsg.textContent = "The end date must be on or after the start date."; return; }
       tSave.disabled = true; tMsg.className = "hint"; tMsg.textContent = "Saving…";
-      var payload = { syncEnabled: tOn.checked, syncFrequency: tFreq.value, syncStart: tStart.value || "", syncEnd: tEnd.value || "" };
+      var payload = { syncEnabled: tOn.checked, syncFrequency: tFreq.value, syncStart: tStart.value || "", syncEnd: tEnd.value || "", syncPurgeDays: Number(tPurge.value) || 0 };
       if (/^([01]\d|2[0-3]):[0-5]\d$/.test(tInput.value)) payload.syncTime = tInput.value;
       devApi("save_settings", payload).then(function (j) {
         tSave.disabled = false;
@@ -2113,6 +2111,7 @@
     syBox.appendChild(el("label", { class: "toolbar" }, [tOn, el("strong", { text: "Scheduled import on" }), el("span", { class: "hint", text: sc.enabled ? "" : "— off: only Sync now runs an import" })]));
     syBox.appendChild(el("div", { class: "toolbar" }, [tFreq, tInput, el("span", { class: "hint", text: "Eastern time" })]));
     syBox.appendChild(el("div", { class: "toolbar" }, [el("span", { text: "Start date" }), tStart, el("span", { text: "End date" }), tEnd, el("span", { class: "hint", text: "both optional; no end date means forever" })]));
+    syBox.appendChild(el("label", { class: "toolbar" }, [el("span", { text: "Keep recent runs for" }), tPurge, el("span", { text: "days (0 = keep them all)" })]));
     syBox.appendChild(el("div", { class: "toolbar" }, [tSave]));
     syBox.appendChild(tMsg);
 
@@ -2831,7 +2830,7 @@
 
     adminSec.system = makeCollapsible(el("div", { class: "panel" }, [el("h3", { text: "System check" }), el("div", { id: "devSystem" })]), "dev:system");
     // The sections are shown grouped by job, not in the order they are built above.
-    [["Membership data", [adminSec.importMembers, adminSec.sync, adminSec.newPc, adminSec.renewal]],
+    [["Membership data", [adminSec.sync, adminSec.newPc, adminSec.renewal]],
       ["Members and programs", [adminSec.access, adminSec.reeder]],
       ["Jobs", [adminSec.dashmail, adminSec.membmail, adminSec.waivers]],
       ["Email", [adminSec.sendEmails, adminSec.emaillog, adminSec.mail]],

@@ -947,7 +947,7 @@ function membership_settings_file() {
 function membership_settings_defaults() {
     // sync*: when the automatic data import runs. syncStart/syncEnd are Eastern dates (YYYY-MM-DD); '' = no limit.
     return ['renewalStart' => '10-01', 'renewalEnd' => '12-31', 'autoRenewDate' => '10-01', 'renewalSnapshot' => '02-01', 'renewalYears' => [], 'syncEnabled' => true, 'syncFrequency' => 'daily',
-        'syncTime' => '06:30', 'syncStart' => '', 'syncEnd' => ''];
+        'syncTime' => '06:30', 'syncStart' => '', 'syncEnd' => '', 'syncPurgeDays' => 0];
 }
 
 function membership_valid_mmdd($s) {
@@ -975,6 +975,7 @@ function membership_setting_valid($k, $v) {
         case 'syncEnabled': return is_bool($v);
         case 'syncFrequency': return $v === 'daily' || $v === 'hourly';
         case 'syncStart': case 'syncEnd': return $v === '' || membership_valid_ymd($v);
+        case 'syncPurgeDays': return is_int($v) && $v >= 0 && $v <= 3650;
         default: return membership_valid_mmdd($v);
     }
 }
@@ -1153,7 +1154,7 @@ function membership_sync_claim() {
 
 function membership_sync_schedule() {
     $s = membership_settings_read();
-    return ['enabled' => $s['syncEnabled'], 'frequency' => $s['syncFrequency'], 'time' => $s['syncTime'], 'start' => $s['syncStart'], 'end' => $s['syncEnd']];
+    return ['enabled' => $s['syncEnabled'], 'frequency' => $s['syncFrequency'], 'time' => $s['syncTime'], 'start' => $s['syncStart'], 'end' => $s['syncEnd'], 'purgeDays' => $s['syncPurgeDays']];
 }
 
 // Is a scheduled run due now? Needs the schedule enabled and today (Eastern) inside the optional start/end dates.
@@ -1178,17 +1179,19 @@ function membership_sync_log_file() {
 function membership_sync_log_add($entry) {
     membership_job_result_queue('sync', !empty($entry['ok']), (string)($entry['trigger'] ?? ''), (string)($entry['message'] ?? ''));
     $file = membership_sync_log_file();
-    return membership_with_lock($file, function () use ($file, $entry) {
+    $days = (int)(membership_settings_read()['syncPurgeDays'] ?? 0);
+    return membership_with_lock($file, function () use ($file, $entry, $days) {
         $log = membership_read_json($file, []);
         if (!is_array($log)) $log = [];
         array_unshift($log, $entry);
-        return membership_write_json($file, array_slice($log, 0, 200));
+        return membership_write_json($file, array_slice(membership_history_purge($log, $days), 0, 200));
     });
 }
 
 function membership_sync_log_read($n = 60) {
     $log = membership_read_json(membership_sync_log_file(), []);
-    return is_array($log) ? array_slice($log, 0, $n) : [];
+    $log = is_array($log) ? membership_history_purge($log, (int)(membership_settings_read()['syncPurgeDays'] ?? 0)) : [];
+    return array_slice($log, 0, $n);
 }
 
 function membership_sync_token_ok($token) {

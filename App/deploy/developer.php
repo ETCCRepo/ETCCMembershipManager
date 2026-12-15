@@ -433,11 +433,12 @@ if ($action === 'sync_token_revoke') {
 
 if ($action === 'save_settings') {
     $changes = [];
-    $schedKeys = ['syncEnabled', 'syncFrequency', 'syncTime', 'syncStart', 'syncEnd'];
+    $schedKeys = ['syncEnabled', 'syncFrequency', 'syncTime', 'syncStart', 'syncEnd', 'syncPurgeDays'];
     foreach ($schedKeys as $k) {
         if (!array_key_exists($k, $body)) continue;
-        if (!membership_setting_valid($k, $body[$k])) dev_out(422, ['ok' => false, 'error' => 'That import schedule setting is not valid (' . $k . ').']);
-        $changes[$k] = $body[$k];
+        $v = $k === 'syncPurgeDays' ? (int)$body[$k] : $body[$k];
+        if (!membership_setting_valid($k, $v)) dev_out(422, ['ok' => false, 'error' => $k === 'syncPurgeDays' ? 'Keep recent runs for 0 to 3650 days (0 = keep them all).' : 'That import schedule setting is not valid (' . $k . ').']);
+        $changes[$k] = $v;
     }
     if (array_intersect_key($changes, array_flip($schedKeys))) {
         $merged = array_merge(membership_settings_read(), $changes);
