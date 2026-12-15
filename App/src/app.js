@@ -1023,7 +1023,12 @@
       .then(function () { return js("maps/leaflet-heat.js"); })
       .then(function () { return js("maps/leaflet-markercluster.js"); })
       .then(function () {
-        window.L.Icon.Default.mergeOptions({ iconRetinaUrl: "maps/marker-icon-2x.png", iconUrl: "maps/marker-icon.png", shadowUrl: "maps/marker-shadow.png" });
+        // Setting this static property (not an instance option -- Leaflet's own `options.imagePath ||
+        // imagePath` check treats an empty-string instance option as falsy) is what stops Leaflet's
+        // CSS-probing path guess, which otherwise finds "maps/images/" from its own stylesheet and
+        // prepends that to iconUrl below, doubling the path to a 404.
+        window.L.Icon.Default.imagePath = "maps/";
+        window.L.Icon.Default.mergeOptions({ iconRetinaUrl: "marker-icon-2x.png", iconUrl: "marker-icon.png", shadowUrl: "marker-shadow.png" });
         return fetch("maps/zip-centroids.txt").then(function (r) { return r.text(); });
       })
       .then(function (text) { return { L: window.L, zipIndex: window.MembershipMaps.parseZipCentroids(text) }; });
