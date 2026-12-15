@@ -2830,11 +2830,11 @@
 
     adminSec.system = makeCollapsible(el("div", { class: "panel" }, [el("h3", { text: "System check" }), el("div", { id: "devSystem" })]), "dev:system");
     // The sections are shown grouped by job, not in the order they are built above.
-    [["Membership data", [adminSec.sync, adminSec.newPc, adminSec.renewal]],
+    [["Membership data", [adminSec.sync, adminSec.renewal]],
       ["Members and programs", [adminSec.access, adminSec.reeder]],
       ["Jobs", [adminSec.dashmail, adminSec.membmail, adminSec.waivers]],
       ["Email", [adminSec.sendEmails, adminSec.emaillog, adminSec.mail]],
-      ["Passwords and system", [adminSec.sitePw, adminSec.adminPw, adminSec.system]]].forEach(function (g) {
+      ["Passwords and system", [adminSec.sitePw, adminSec.adminPw, adminSec.newPc, adminSec.system]]].forEach(function (g) {
       view.appendChild(el("h3", { class: "dev-group", text: g[0] }));
       g[1].forEach(function (panel) { view.appendChild(panel); });
     });
