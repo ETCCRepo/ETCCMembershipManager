@@ -33,6 +33,7 @@
     dev: { loading: false, unlocked: false, system: null, message: "", error: "" },
     reeder: [],
     nli: null,
+    renewalPage: 1, // which row of 5 Renewal cards is showing (toggled by a button, since the tab got too busy with all 10 up at once)
     emails: { search: "", selected: {}, template: "waiver_request", sending: false, message: "", error: "" }
   };
 
@@ -624,7 +625,7 @@
     function byName(list) { return list.slice().sort(function (x, y) { return (x.lastName || "").localeCompare(y.lastName || "", undefined, { sensitivity: "base" }) || (x.firstName || "").localeCompare(y.firstName || "", undefined, { sensitivity: "base" }); }); }
     var rate = R.renewalRate(state.members, c, t); rate.renewed = byName(rate.renewed); rate.left = byName(rate.left); rate.pool = byName(rate.pool);
     var pctText = rate.pct === null ? "n/a" : (Math.round(rate.pct * 10) / 10) + "%";
-    var grid = el("div", { class: "kpi-grid", style: "display:flex;flex-wrap:wrap" });
+    var grid = el("div", { class: "kpi-grid", style: "display:flex;flex-wrap:nowrap;overflow-x:auto" });
     grid.appendChild(kpi("Renewal start", L.formatDate(c.start), t < c.start ? "opens in " + R.daysBetween(t, c.start) + " days" : t <= c.end ? "window open now" : "window closed"));
     grid.appendChild(kpi("Renewal end", L.formatDate(c.end), "memberships expire this day"));
     // Active members who joined after the cutoff: renewed automatically, so outside the renewal pool.
@@ -635,13 +636,18 @@
     [].forEach.call(grid.children, function (card, i) {
       oneLineCard(card, i === grid.children.length - 1 ? pct(rate.left.length, rate.pool.length) + "/" + pct(R.householdTotal(rate.left), R.householdTotal(rate.pool)) : "");
     });
-    view.appendChild(grid);
+    // Ten cards at once was too busy, so only one row of 5 shows; a toggle swaps to the other row.
+    var toggleRow = el("div", { class: "toolbar" }, [el("span", { class: "spacer" }),
+      el("button", { class: "btn", type: "button" }, [state.renewalPage === 1 ? "Show this renewal year's totals ▸" : "◂ Show renewal window info"])]);
+    toggleRow.querySelector("button").addEventListener("click", function () { state.renewalPage = state.renewalPage === 1 ? 2 : 1; renderViews(); });
+    view.appendChild(toggleRow);
+    if (state.renewalPage === 1) view.appendChild(grid);
     // When active members last renewed, relative to the renewal period (from the roster's last renewal date).
     // Counted within the renewal pool (as the Renewed list and chart are), so new members who joined after the auto-renewal
     // date are not counted as renewals here (they have their own card).
     var tm = renewalTiming(rate.pool, function (m) { return m.lastRenewalDate; }, function (m) { return m.expirationDate; }, c);
     // One row: a flex line where each card is at least as wide as its number line and the cards share the rest.
-    var tgrid = el("div", { class: "kpi-grid", style: "display:flex;flex-wrap:wrap" });
+    var tgrid = el("div", { class: "kpi-grid", style: "display:flex;flex-wrap:nowrap;overflow-x:auto" });
     // Never renewed: members in this year's renewal pool with no last renewal date at all.
     var neverRenewed = rate.pool.filter(function (m) { return !String(m.lastRenewalDate || "").trim(); });
     function poolPct(list) { return pct(list.length, rate.pool.length) + "/" + pct(R.householdTotal(list), R.householdTotal(rate.pool)); }
@@ -667,8 +673,10 @@
       tgrid.appendChild(card);
       if (c[0] === "Renewed during the renewal period") tgrid.appendChild(buildTotalCard());
     });
-    view.appendChild(el("h3", { class: "kpi-group", text: "This renewal year: renewals that run to " + L.formatDate(c.target) }));
-    view.appendChild(tgrid);
+    if (state.renewalPage === 2) {
+      view.appendChild(el("h3", { class: "kpi-group", text: "This renewal year: renewals that run to " + L.formatDate(c.target) }));
+      view.appendChild(tgrid);
+    }
     function listLink(text, title, list, primary) {
       var a = el("button", { type: "button", class: "btn" + (primary ? " primary" : ""), style: "font-size:1.05rem;padding:.7rem 1.3rem;font-weight:600", text: text + " (" + mmhh(list) + ")" });
       a.addEventListener("click", function () { openList(title, list); });
