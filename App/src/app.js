@@ -2237,7 +2237,7 @@
         });
         headBtns.push(delBtn);
       }
-      var sec = el("div", { class: "permission-section" }, [el("h4", { text: "Permission: " + perm.label }), el("div", { class: "toolbar" }, headBtns)]);
+      var sec = el("div", { class: "permission-section" }, [el("div", { class: "toolbar" }, [el("h4", { text: "Permission: " + perm.label + " Website", style: "margin:0" })].concat(headBtns))]);
       var approvedByNumber = {};
       perm.approved.forEach(function (r) { if (!r.revoked) approvedByNumber[r.memberNumber] = r; });
 
