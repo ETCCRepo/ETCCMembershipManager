@@ -1,6 +1,6 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-15 (sixth session, end of session) — follow-on Admin/UI polish pass: renewal-date help icons, Data Import "keep N days" setting (manual import card hidden, not deleted), Install on another PC moved and renamed, Logout Admin, and a Maps tab pass (click any dot/heat/cluster point for member names; fixed a real Leaflet bug that was breaking Cluster-mode marker pins). Checkpointed (live v2026.12.15.06.21, checkpoint `1d16043`).
+**Last updated:** 2026-12-15 (seventh session, end of session) — permission-name cleanup, access-history table fit, and a new Members-directory rule: the Address column always shows its header but only shows data (table, detail popup, both CSV exports) to a Membership Manager permission link or an unlocked Admin — plus a real bug fix so an already-unlocked Admin sees it immediately instead of only after revisiting the Admin page. Checkpointed (live v2026.12.15.06.54, checkpoint `c3f5cc7`).
 
 ## What this is
 
@@ -22,6 +22,45 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-15 (seventh session) — Permission-name cleanup, access-table fit, Address column gated by permission
+
+Same-day follow-on, driven by more owner screenshots.
+
+- **Permission names now bake in "Website" themselves** rather than appending it only at
+  display time: `MEMBERSHIP_BUILTIN_PERMISSIONS` in `lib.php` is now
+  `'Membership Manager Website'`, `'Car Show Manager Website'`, etc. (was discovered when the
+  owner tried to add a custom permission named "Membership Manager" and got a confusing
+  "already exists" error — the display header said "... Website" but the real stored name
+  didn't). A custom permission literally named "Membership Manager" (no "Website", member
+  #9007 approved) was found while testing this; owner confirmed it's intentional, left alone.
+- **Access-history table** (`.access-table` in `styles.css`) tightened further: per-column
+  percentage widths with `table-layout: fixed`, the Email column ellipsizes (`.clip`, with a
+  `title` for the full address) instead of forcing horizontal scroll, header labels shortened
+  (Member # → Mbr #, Link created → Created, etc.).
+- **Members directory's Address column is now permission-gated**: the header always shows
+  with a `?` help icon explaining why, but the actual street-address data is blank unless the
+  viewer is signed in with a personal access link approved for the Membership Manager (or All
+  Websites) permission, or has Admin unlocked this session. Wired through every place address
+  data could leak: the directory table, the member detail popup, and both CSV export paths
+  (`memberRows()` in `app.js`, now masks `address` by default unless told otherwise).
+  Server side: `membership_viewer_has_member_permission()` (lib.php) checks whether
+  `$_SESSION['membership_auth_via']` starts with `'link:'`; `index.php`'s `siteConfig` now
+  exposes this as `window.__membershipSite.hasMemberPermission`.
+- **Found and fixed a real bug** surfaced while verifying the above: an Admin who'd already
+  unlocked Admin, then reloaded the page or opened a bookmarked tab like Members directly, had
+  `state.dev.unlocked` reset to `false` client-side until they revisited the Admin tab — even
+  though the server-side admin session (`membership_dev_unlocked()`) was still live. `init()`
+  now checks Admin-unlock status (`devApi("status")`) on every page load, not only when the
+  Admin tab is opened.
+- Also: renamed "Website access history" to "Access history" (Admin's access-log heading).
+- Tested (94/94) and `php -l`'d every changed PHP file after each increment, built and
+  FTP-deployed live each time, then ran `/ETCCMMAll` (checkpoint v2026.12.15.06.54, commit
+  `c3f5cc7`, pushed).
+- Commits this session: `974c43e`, `74a0cc4`, `756c7a5`, `c00c6c6`, `8a058e6`, `3c3edf0`,
+  `c3f5cc7`.
+- `_smoke4/` leftover scratch directory is still present at the repo root, still not deleted
+  (blocked by a workspace safety check each time removal was attempted).
 
 ### 2026-12-15 (sixth session) — Renewal help icons, Data Import retention, Admin reshuffle, Maps names + marker-pin bug fix
 
