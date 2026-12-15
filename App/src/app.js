@@ -2895,6 +2895,14 @@
     if (["dashboard", "renewals", "meeting", "members", "reeder", "access"].indexOf(h) !== -1) state.tab = h;
     buildHeaderMenu();
     renderViews();
+    // Check whether this browser already has an unlocked Admin session (e.g. from before a reload),
+    // even when the page opens straight to a tab other than Admin -- canSeeAddresses() and the
+    // permission columns need state.dev.unlocked to be right immediately, not only after a visit to Admin.
+    devApi("status").then(function (j) {
+      var was = state.dev.unlocked;
+      applyDev(j, true);
+      if (state.dev.unlocked !== was) renderViews();
+    }).catch(function () { /* not logged into Admin this session -- leave state.dev.unlocked false */ });
     // Always open at the very top: stop the browser restoring an old scroll position on reload.
     try { if ("scrollRestoration" in history) history.scrollRestoration = "manual"; } catch (e) { /* ignore */ }
     window.scrollTo(0, 0);
