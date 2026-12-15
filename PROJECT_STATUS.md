@@ -1,6 +1,6 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-15 (eighth session, end of session) — Renewals tab additions: a help icon on "Renewed during the renewal period" explaining its new-member exclusion, and a new "Total members new & renewed" card (New Member Auto Renewal + Renewed During The Renewal Period combined), placed right after the "Renewed during" card. Checkpointed (live v2026.12.15.12.37, checkpoint `9e40e86`).
+**Last updated:** 2026-12-15 (ninth session, end of session) — Renewals tab decluttered: its 10 KPI cards are now two rows of 5 behind a toggle button, each row forced onto a single line. Checkpointed (live v2026.12.15.17.46, checkpoint `124d731`).
 
 ## What this is
 
@@ -22,6 +22,27 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-15 (ninth session) — Renewals tab decluttered into two toggled rows of 5
+
+The owner felt the Renewals tab (10 KPI cards across two rows) was too busy.
+
+- Added `state.renewalPage` (1 or 2, default 1). `buildRenewalsView()` in `app.js` now only
+  appends one of the two card rows (`grid` = the renewal-window info row: Renewal start/end,
+  New member auto renewal start date, Renewal start count, Left to renew; `tgrid` = the
+  renewal-year totals row: New member auto renewal, Renewed during the renewal period, Total
+  members new & renewed, Renewed late, Renewed after expiring) plus a toggle button above them
+  ("Show this renewal year's totals ▸" / "◂ Show renewal window info") that flips the flag and
+  re-renders.
+  "This renewal year: renewals that run to ..." heading now only shows with its row.
+- Both rows' containers changed from `flex-wrap:wrap` to `flex-wrap:nowrap;overflow-x:auto`, so
+  all 5 cards of whichever row is showing stay on one line (scrolling horizontally on a narrow
+  window rather than wrapping to a second line).
+- Verified in a local smoke test (synthetic members via `ingestMembers`, a scratch static
+  server) that the toggle swaps rows correctly and each row renders on one line.
+- Tested (94/94), deployed live, then ran `/ETCCMMAll` (checkpoint v2026.12.15.17.46, commit
+  `124d731`, pushed).
+- Commit this session: `035c2b5`, `124d731`.
 
 ### 2026-12-15 (eighth session) — Renewals tab: new-member-exclusion help icon, Total members new & renewed card
 
