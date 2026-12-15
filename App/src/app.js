@@ -1940,6 +1940,14 @@
       return { month: ms, day: ds, row: el("div", { class: "toolbar" }, [el("strong", { text: label }), ms, ds]), get: function () { return two(ms.value) + "-" + two(ds.value); } };
     }
     var rStart = mdPicker("Renewals start", state.settings.renewalStart), rEnd = mdPicker("Renewals end (memberships expire)", state.settings.renewalEnd), rAuto = mdPicker("New member auto renewal", state.settings.autoRenewDate), rSnap = mdPicker("Membership renew snapshot", state.settings.renewalSnapshot);
+    rAuto.row.appendChild(el("span", {
+      class: "help-icon", tabindex: "0", text: "?",
+      title: "Members who join on or after this date are counted as already covered for next year's renewal, so that renewal year's Renewed / Left to renew report leaves them out entirely (not counted as either renewed or lapsed). Default: October 1."
+    }));
+    rSnap.row.appendChild(el("span", {
+      class: "help-icon", tabindex: "0", text: "?",
+      title: "The check-in date used to score a past renewal year: everyone whose membership had not yet expired by this date the following year counts as renewed, everyone else as lapsed. The Renewals bar chart only shows a year once this date has passed. Default: February 1."
+    }));
     var rMsg = el("div", { class: "hint", role: "status" }), rPrev = el("div", { class: "hint" });
     function rValid(v) { var m = Number(v.slice(0, 2)), d = Number(v.slice(3)); return d <= new Date(Date.UTC(2001, m, 0)).getUTCDate(); }
     function rPreview() {
@@ -1956,7 +1964,7 @@
       var yo = state.settings.renewalYears[yy] || {}, r = { year: yy, start: mdPicker(yy + " renewals start", yo.start || state.settings.renewalStart), end: mdPicker(yy + " renewals end", yo.end || state.settings.renewalEnd) };
       yearRows.push(r);
       yearBox.appendChild(el("div", {}, [r.start.row, r.end.row]));
-      addYearBtn.textContent = "Add " + (yy + 1) + " renewal dates";
+      addYearBtn.textContent = "Add Next Year renewal dates";
     }
     // The button adds the next year; press Save renewal dates to keep it.
     // Rows run from 2025 through this year, or through the latest year that has saved dates (e.g. next year, once added).
