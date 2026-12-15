@@ -2134,7 +2134,7 @@
     // Run on another PC: the sync and the two scheduled emails need one Windows PC; this downloads its install and
     // remove files (a web page cannot change a PC itself, so each is run there by hand).
     var pcBox = el("div", { class: "panel" });
-    pcBox.appendChild(el("h3", { text: "Run on another PC" }));
+    pcBox.appendChild(el("h3", { text: "Install on another PC" }));
     pcBox.appendChild(el("div", { class: "hint", text: "The member sync, the Dashboard and Membership emails and the insurance waivers job run on one Windows 10 or 11 PC. Use these files to install them on a PC or remove them from one. Claude is not needed." }));
     var pcMsg = el("div", { class: "hint", role: "status" });
     function pcButton(label, which, cls) {
