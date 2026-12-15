@@ -1915,8 +1915,8 @@
     if (d.system && d.system.developerPasswordIsInitial) {
       view.appendChild(el("div", { class: "errors", text: "The Admin password is still the initial one. Change it below." }));
     }
-    var lock = el("button", { class: "btn" }, ["🔒 Lock Admin menu"]);
-    lock.addEventListener("click", function () { devApi("lock").then(function (j) { applyDev(j); }); });
+    var lock = el("button", { class: "btn" }, ["🔒 Logout Admin"]);
+    lock.addEventListener("click", function () { devApi("lock").then(function (j) { applyDev(j); selectTab("dashboard"); }); });
     view.appendChild(el("div", { class: "toolbar" }, [lock]));
 
     var adminSec = {};
