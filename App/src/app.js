@@ -2373,7 +2373,7 @@
     // Website access history: every sign-in this site can see (newest first).
     var logRows = state.dev.accessLog || [];
     var logBox = el("div", { style: "margin-top:14px" });
-    logBox.appendChild(el("h3", { text: "Website access history" }));
+    logBox.appendChild(el("h3", { text: "Access history" }));
     logBox.appendChild(el("div", { class: "hint", text: "Each time a link is requested on the request form, created, emailed, revoked or deleted, and each sign-in to the Membership Manager or personal-link sign-in to Car Show, SAM and Vette Fest, with the time, the website and who. The same person on the same site is listed once per 30 minutes. Sign-ins to the other sites with their shared password are not visible here. The latest 2000 are kept." }));
     if (!logRows.length) logBox.appendChild(el("div", { class: "hint", text: "No sign-ins recorded yet." }));
     else logBox.appendChild(el("div", { class: "tablewrap", style: "max-height:420px;overflow:auto" }, [tkEnhanceTable(el("table", { class: "grid static" }, [
