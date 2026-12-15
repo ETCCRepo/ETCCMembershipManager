@@ -1,8 +1,9 @@
 /* maps.js — pure data helpers for the Maps tab (no DOM, no Leaflet). Rendering (app.js) lazily
  * loads vendor/leaflet* and vendor/zip-centroids.txt and uses these helpers to turn the current
  * member/household pool into map points. Members are plotted at their ZIP code's centroid, never
- * at a street address — the app never sends a member's name or street address to a map tile
- * provider, only ZIP-level aggregate counts/points.
+ * at a street address. Names travel with each point so a click/tap can list who is there, but
+ * only as far as the browser's own popup — nothing member-identifying is sent to the map tile
+ * provider, which only ever sees coordinates.
  */
 (function (global) {
   "use strict";
@@ -41,25 +42,27 @@
     rows = rows || [];
     zipIndex = zipIndex || {};
     for (var i = 0; i < rows.length; i++) {
-      var z = zip5(rows[i].zip);
+      var r = rows[i], z = zip5(r.zip);
       var ll = z && zipIndex[z];
       if (!ll) { unresolved++; continue; }
-      pts.push({ zip: z, lat: ll[0], lng: ll[1] });
+      var name = String(r.lastName || "").trim() ? (r.lastName + (r.firstName ? ", " + r.firstName : "")) : (r.firstName || "(no name on file)");
+      pts.push({ zip: z, lat: ll[0], lng: ll[1], name: name });
     }
     return { points: pts, unresolved: unresolved };
   }
 
-  // Aggregates per-member points into one entry per ZIP with a count, for the heat map (weight)
-  // and the dot map (dot size) — keeps the DOM/canvas from placing hundreds of exactly overlapping
-  // markers at the same centroid.
+  // Aggregates per-member points into one entry per ZIP with a count and the sorted list of names
+  // there, for the heat map (weight), the dot map (dot size) and the cluster map's click popups —
+  // keeps the DOM/canvas from placing hundreds of exactly overlapping markers at the same centroid.
   function aggregateByZip(points) {
     var byZip = {}, order = [];
     for (var i = 0; i < points.length; i++) {
       var p = points[i];
-      if (!byZip[p.zip]) { byZip[p.zip] = { zip: p.zip, lat: p.lat, lng: p.lng, count: 0 }; order.push(p.zip); }
+      if (!byZip[p.zip]) { byZip[p.zip] = { zip: p.zip, lat: p.lat, lng: p.lng, count: 0, names: [] }; order.push(p.zip); }
       byZip[p.zip].count++;
+      byZip[p.zip].names.push(p.name);
     }
-    return order.map(function (z) { return byZip[z]; });
+    return order.map(function (z) { var e = byZip[z]; e.names.sort(); return e; });
   }
 
   var api = { parseZipCentroids: parseZipCentroids, zip5: zip5, pointsForRows: pointsForRows, aggregateByZip: aggregateByZip };

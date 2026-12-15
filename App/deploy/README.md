@@ -420,9 +420,15 @@ map** (markers that merge/split as you zoom) — using [Leaflet](https://leaflet
   `connect-src` are untouched. A tile request carries only an x/y/z tile coordinate, never anything
   about a member.
 - **Pure logic in `src/maps.js`** (unit-tested in `test/run-tests.js`): `parseZipCentroids` (parses the
-  lookup table), `pointsForRows`/`aggregateByZip` (geocodes a pool and counts members per ZIP). All
-  Leaflet/DOM wiring lives in `src/app.js`'s Maps tab section and is lazy — the vendored JS/CSS and the
-  ZIP table are only fetched the first time the tab is opened, then cached for the session.
+  lookup table), `pointsForRows`/`aggregateByZip` (geocodes a pool, counts members per ZIP, and carries
+  each one's name along). All Leaflet/DOM wiring lives in `src/app.js`'s Maps tab section and is lazy —
+  the vendored JS/CSS and the ZIP table are only fetched the first time the tab is opened, then cached
+  for the session.
+- **Click/tap for names:** every dot, heat-map point and cluster marker opens a popup listing the
+  members at that ZIP (or, for a cluster, every marker inside it) on click — built with `el()`, never
+  `innerHTML`, so nothing in a name can be read as markup. This is a deliberate exception to "no member
+  data leaves the browser for the map": names reach the Leaflet popup (still same-origin, still never
+  the map tile provider), visible to any signed-in member who opens the Maps tab, not just Admin.
 - **Deploying:** `deploy/ftp-deploy.sh` creates the `maps/` folder on the server (harmlessly if it
   already exists) and uploads its files there; nothing in `maps/` is member data, so it deploys like
   any other code file.

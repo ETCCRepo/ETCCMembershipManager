@@ -1029,6 +1029,15 @@
       .then(function (text) { return { L: window.L, zipIndex: window.MembershipMaps.parseZipCentroids(text) }; });
     return mapAssets;
   }
+  // A click/tap popup listing who is at a point: built with el() (never innerHTML), so a name with
+  // odd characters on file can never be read as markup.
+  function namesPopupEl(zip, names) {
+    var cap = 200, shown = names.slice(0, cap);
+    var box = el("div", { class: "map-popup" }, [el("strong", { text: (zip ? zip + ": " : "") + names.length + " " + viewNoun() })]);
+    box.appendChild(el("ul", {}, shown.map(function (n) { return el("li", { text: n }); })));
+    if (names.length > cap) box.appendChild(el("div", { class: "hint", text: "+" + (names.length - cap) + " more" }));
+    return box;
+  }
   function renderMap(container, mode) {
     loadMapAssets().then(function (a) {
       if (!$("#mm-map") || !document.body.contains(container)) return; // tab changed again before assets finished loading
@@ -1043,16 +1052,28 @@
       leafletMap = map;
       if (!r.points.length) { map.setView([35.9606, -83.9207], 8); return; } // Knoxville, TN — the club's home area
       if (mode === "heat") {
-        var agg = MembershipMaps.aggregateByZip(r.points);
-        leafletLayer = L.heatLayer(agg.map(function (p) { return [p.lat, p.lng, p.count]; }), { radius: 28, blur: 20, maxZoom: 12 }).addTo(map);
+        var hAgg = MembershipMaps.aggregateByZip(r.points);
+        var heat = L.heatLayer(hAgg.map(function (p) { return [p.lat, p.lng, p.count]; }), { radius: 28, blur: 20, maxZoom: 12 });
+        // The heat layer itself has no click target, so an invisible circle per ZIP sits on top
+        // just to catch the click and pop up that ZIP's names.
+        var hClicks = L.layerGroup(hAgg.map(function (p) {
+          return L.circleMarker([p.lat, p.lng], { radius: 16, opacity: 0, fillOpacity: 0 }).bindPopup(function () { return namesPopupEl(p.zip, p.names); });
+        }));
+        leafletLayer = L.layerGroup([heat, hClicks]).addTo(map);
       } else if (mode === "cluster") {
         leafletLayer = L.markerClusterGroup();
-        r.points.forEach(function (p) { leafletLayer.addLayer(L.marker([p.lat, p.lng])); });
+        r.points.forEach(function (p) { leafletLayer.addLayer(L.marker([p.lat, p.lng], { mmName: p.name }).bindPopup(function () { return namesPopupEl(p.zip, [p.name]); })); });
+        leafletLayer.on("clusterclick", function (a) {
+          var names = a.layer.getAllChildMarkers().map(function (m) { return m.options.mmName; }).sort();
+          L.popup().setLatLng(a.latlng).setContent(namesPopupEl("", names)).openOn(map);
+        });
         map.addLayer(leafletLayer);
       } else { // dot — one circle marker per ZIP, sized by how many members/households share it
         var byZip = MembershipMaps.aggregateByZip(r.points);
         leafletLayer = L.layerGroup(byZip.map(function (p) {
-          return L.circleMarker([p.lat, p.lng], { radius: 6 + Math.min(18, Math.sqrt(p.count) * 4), color: "#1d6fb8", fillColor: "#3b93dd", fillOpacity: 0.55, weight: 1 }).bindTooltip(p.zip + ": " + p.count + " " + viewNoun());
+          return L.circleMarker([p.lat, p.lng], { radius: 6 + Math.min(18, Math.sqrt(p.count) * 4), color: "#1d6fb8", fillColor: "#3b93dd", fillOpacity: 0.55, weight: 1 })
+            .bindTooltip(p.zip + ": " + p.count + " " + viewNoun())
+            .bindPopup(function () { return namesPopupEl(p.zip, p.names); });
         })).addTo(map);
       }
       var bounds = L.latLngBounds(r.points.map(function (p) { return [p.lat, p.lng]; }));

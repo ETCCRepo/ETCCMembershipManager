@@ -654,7 +654,7 @@ test("Maps tab: ZIP centroids parse, members geocode to their ZIP's centroid, an
   eq(Object.keys(idx).length, 2);
   assert.deepStrictEqual(idx["37901"], [35.9606, -83.9207]);
 
-  var rows = [{ zip: "37901" }, { zip: "37901-1234" }, { zip: "37902" }, { zip: "00000" }, { zip: "" }];
+  var rows = [{ zip: "37901", lastName: "Smith", firstName: "Bo" }, { zip: "37901-1234", lastName: "Adams", firstName: "Al" }, { zip: "37902" }, { zip: "00000" }, { zip: "" }];
   var r = M.pointsForRows(rows, idx);
   eq(r.points.length, 3);
   eq(r.unresolved, 2);
@@ -665,6 +665,7 @@ test("Maps tab: ZIP centroids parse, members geocode to their ZIP's centroid, an
   eq(agg[0].zip, "37901");
   eq(agg[0].count, 2);
   eq(agg[1].count, 1);
+  assert.deepStrictEqual(agg[0].names, ["Adams, Al", "Smith, Bo"]); // sorted, so the popup reads alphabetically
 });
 
 test("Emails tab: {FirstName} is filled from the member, or falls back to \"there\"", function () {
