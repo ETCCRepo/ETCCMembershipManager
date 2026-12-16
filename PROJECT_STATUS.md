@@ -1,6 +1,6 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-15 (ninth session, end of session) — Renewals tab decluttered: its 10 KPI cards are now two rows of 5 behind a toggle button, each row forced onto a single line. Checkpointed (live v2026.12.15.17.46, checkpoint `124d731`).
+**Last updated:** 2026-12-16 (tenth session) — Members list fits all columns (zoom, frozen columns, Print, emailed Excel Share, Dropped Date); Renewals got a by-date chart and the current period; street addresses removed. Checkpointed (live v2026.12.16.08.01, checkpoint `7954c54`).
 
 ## What this is
 
@@ -22,6 +22,22 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-16 (tenth session) — Members list, Renewals charts, street addresses removed
+
+**Standing instruction from the owner: "always deploy changes"** — after a change run tests, `node build.js`, `bash deploy/ftp-deploy.sh` without asking. Commit/push still need a checkpoint or an OK. Versions are `YYYY.MM.DD.HH.MM` (Eastern).
+
+- Monthly Meeting supporting tables are compact (`details.support.fit`). Admin renewal dates: each year's start and end share a line (`.year-dates`).
+- Renewals: new "Renewals by date" chart (renewal pool, by `lastRenewalDate`, since the window opened); `C.bar` gained `opts.values`. "Renewed %" chart and table include the current period as "<year> so far" with a partial-period note.
+- Members list: `zoomTable()` in `app.js` (fit-to-width default, -/+/Fit, first 3 columns frozen); Last Renewal now precedes Expiration Date; Print (list only, landscape); Share emails an `.xlsx` (`I.toXlsx` in `csvimport.js`, action `list_email` in `developer.php`).
+- **Share deliberately needs no Admin unlock** (owner's request): any signed-in visitor can email the list from the club mailbox to any address. `list_email` sits above the unlock check; login and CSRF still apply.
+- **Street addresses removed everywhere** (owner's request): not imported, stored or shown, including Reeder emails (city/state/ZIP remain). `membership_without_street()` in `lib.php` scrubs records saved earlier; the member file loses them on the next import that changes the roster. UI note: "Street addresses are only available on the club website." Do not reintroduce them.
+- **Dropped Date**: ClubExpress has no such column, so `membership_apply_import()` records the day (Eastern) a stored member first shows as Dropped (`droppedDate`); cleared on reinstatement, never guessed for earlier drops. Column shows only when Status = Dropped.
+
+Verified: `npm test` 94 passed; `php -l` on changed PHP; dropped-date rules checked with synthetic records; xlsx structure checked; zoom/frozen columns viewed locally with synthetic members.
+**Not verified:** no real Share email sent or file opened in Excel; Print preview and most changes not viewed on the live site.
+Untracked `.impeccable/`, `Documentation/`, `_smoke4/` were left alone.
+Pushing: the stored git login (BWERepo) has sometimes been refused; the 2026-12-16 checkpoint push worked with a plain `git push`.
 
 ### 2026-12-15 (ninth session) — Renewals tab decluttered into two toggled rows of 5
 
