@@ -68,7 +68,7 @@
       var rect = s("rect", { x: x, y: y, width: bw, height: Math.max(bh, d.count ? 1 : 0), fill: d.color || opts.color || COLORS[0], rx: 2 });
       rect.appendChild(s("title", {}, d.label + ": " + fmt(d.count)));
       g.appendChild(rect);
-      if (data.length <= 16 && d.count) g.appendChild(s("text", { x: x + bw / 2, y: y - 4, "text-anchor": "middle", class: "chart-value" }, fmt(d.count)));
+      if ((data.length <= 16 || (opts.values && data.length <= 45)) && d.count) g.appendChild(s("text", { x: x + bw / 2, y: y - 4, "text-anchor": "middle", class: "chart-value" }, fmt(d.count)));
       var lx = x + bw / 2, ly = H - m.b + 20;
       var lab = s("text", { x: lx, y: ly, "text-anchor": data.length > 8 ? "end" : "middle", class: "chart-axis" }, d.label.length > 16 ? d.label.slice(0, 15) + "…" : d.label);
       if (data.length > 8) lab.setAttribute("transform", "rotate(-40 " + lx + " " + ly + ")");

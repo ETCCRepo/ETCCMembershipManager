@@ -106,6 +106,21 @@ if ($action === 'unlock') {
     dev_out(200, dev_status());
 }
 
+// Members list > Share: emails the listed members as an Excel file (built in the browser from the rows on screen).
+// Above the Admin lock on purpose: any signed-in visitor may share the list (login + CSRF are still required).
+if ($action === 'list_email') {
+    $to = trim((string)($body['to'] ?? ''));
+    if ($to === '') $to = membership_mail_recipient();
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) dev_out(422, ['ok' => false, 'error' => 'That is not a valid email address.']);
+    $file = base64_decode((string)($body['file'] ?? ''), true);
+    if ($file === false || substr($file, 0, 2) !== 'PK' || strlen($file) > 5000000) dev_out(422, ['ok' => false, 'error' => 'The file could not be read. Nothing was sent.']);
+    $text = "The attached Excel file lists " . (int)($body['count'] ?? 0) . " ETCC members, as shown in the Membership Manager on " . date('n/j/Y') . ".\r\n\r\nIt holds members' contact details - please do not forward it beyond those who need it.";
+    $alt = membership_mail_build_mixed($text, [[$file, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'ETCC-members-' . date('Y-m-d') . '.xlsx']]);
+    $r = membership_send_mail($to, 'ETCC member list', $text, '', '', $alt);
+    if ($r !== true) dev_out(500, ['ok' => false, 'error' => 'The email could not be sent.']);
+    dev_out(200, ['ok' => true, 'message' => 'Emailed to ' . $to . '.']);
+}
+
 // Everything below needs the developer menu to be unlocked.
 if (!membership_dev_unlocked()) dev_out(403, ['ok' => false, 'error' => 'The Admin menu is locked. Enter the Admin password.']);
 membership_dev_touch();

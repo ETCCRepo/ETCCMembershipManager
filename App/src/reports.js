@@ -401,7 +401,6 @@
     function f(label, pred, help) { var l = members.filter(pred); return { label: label, help: help, count: l.length, members: l }; }
     return [
       f("No email", function (m) { return !m.email; }, "Cannot be reached by email."),
-      f("No street address", function (m) { return !m.address; }, ""),
       f("No city or ZIP", function (m) { return !m.city || !m.zip; }, "Left out of geography reports."),
       f("No join date", function (m) { return !m.joinDate && !isRole(m); }, "Left out of new-member and tenure reports."),
       f("Unreadable date value", function (m) { return (m.flags || []).some(function (x) { return x.indexOf("badDate") === 0; }); }, "A date column had text that is not a recognizable date."),

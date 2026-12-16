@@ -110,7 +110,7 @@ if ($bundle === false) {
 }
 
 $data = membership_read_json(membership_members_file(), []);
-$members = isset($data['members']) && is_array($data['members']) ? $data['members'] : [];
+$members = membership_without_street($data['members'] ?? []);
 $importLog = array_reverse(membership_read_json(membership_import_log_file(), []));
 
 $siteConfig = ['importUrl' => 'members-import.php', 'logoutUrl' => 'logout.php', 'developerUrl' => 'developer.php', 'csrf' => membership_csrf_token(), 'hasMemberPermission' => membership_viewer_has_member_permission()];

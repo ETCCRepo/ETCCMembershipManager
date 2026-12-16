@@ -25,8 +25,6 @@
     { key: "email", label: "Email", aliases: ["primaryemail", "email", "emailaddress"] },
     { key: "phone", label: "Phone", aliases: ["phone", "phonenumber", "homephone", "primaryphone"] },
     { key: "cellPhone", label: "Cell Phone", aliases: ["cellphone", "mobilephone", "mobile", "cell"] },
-    { key: "address", label: "Address", aliases: ["address1", "address", "streetaddress", "primaryaddress", "primaryaddress1"] },
-    { key: "address2", label: "Address 2", aliases: ["address2"] },
     { key: "city", label: "City", aliases: ["city", "primarycity"] },
     { key: "state", label: "State", aliases: ["state", "primarystate"] },
     { key: "zip", label: "ZIP", aliases: ["zip", "zipcode", "postalcode", "primaryzip", "primaryzipcode"] },
@@ -47,6 +45,9 @@
   // Columns that are never stored, even in the "all columns" map: they are
   // credentials or sensitive personal data this app has no need for.
   var EXCLUDED_COLUMNS = ["login_name", "date_of_birth", "spouse_birthday", "anniversary", "gender", "pronoun_name"];
+
+  // Street addresses are deliberately not kept (the owner had them removed): any address or street column is dropped.
+  function isStreetColumn(h) { return !/e_?mail/.test(h) && /address|street/.test(h); }
 
   var MAX_ROWS = 20000;
 
@@ -165,7 +166,8 @@
     var members = [], rejected = [], seen = {}, warnings = [];
     var excluded = {};
     header.forEach(function (h, i) {
-      if (EXCLUDED_COLUMNS.indexOf(String(h).replace(/^﻿/, "").trim().toLowerCase().replace(/[\s\-]+/g, "_")) !== -1) excluded[i] = true;
+      var key = String(h).replace(/^\uFEFF/, "").trim().toLowerCase().replace(/[\s\-]+/g, "_");
+      if (EXCLUDED_COLUMNS.indexOf(key) !== -1 || isStreetColumn(key)) excluded[i] = true;
     });
     if (rows.length - 1 > MAX_ROWS) {
       return { members: [], rejected: [], warnings: ["The file has more than " + MAX_ROWS + " rows; that is not a membership export."], fatal: true };
@@ -275,11 +277,59 @@
     return [header].concat(rows).map(function (r) { return r.map(csvCell).join(","); }).join("\r\n") + "\r\n";
   }
 
+  // ---- Excel (.xlsx) writer: one sheet, bold frozen header, first three columns frozen --
+  // An .xlsx file is a zip of XML parts; the parts are stored uncompressed, which Excel accepts.
+  function crc32(b) {
+    for (var c = 0xffffffff, i = 0; i < b.length; i++) { c ^= b[i]; for (var k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1; }
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function zip(files) {
+    var enc = new TextEncoder(), out = [], dir = [], offset = 0;
+    function le(v, n) { var a = []; for (var i = 0; i < n; i++) a.push((v >>> (8 * i)) & 255); return a; }
+    function push(a, bytes) { for (var i = 0; i < bytes.length; i++) a.push(bytes[i]); }
+    files.forEach(function (f) {
+      var name = enc.encode(f[0]), data = enc.encode(f[1]);
+      var common = [].concat(le(20, 2), le(0x800, 2), le(0, 2), le(0, 2), le(0x21, 2), le(crc32(data), 4), le(data.length, 4), le(data.length, 4), le(name.length, 2), le(0, 2));
+      var local = le(0x04034b50, 4).concat(common);
+      push(out, local); push(out, name); push(out, data);
+      push(dir, le(0x02014b50, 4).concat(le(20, 2), common, le(0, 2), le(0, 2), le(0, 2), le(0, 4), le(offset, 4))); push(dir, name);
+      offset += local.length + name.length + data.length;
+    });
+    var end = le(0x06054b50, 4).concat(le(0, 2), le(0, 2), le(files.length, 2), le(files.length, 2), le(dir.length, 4), le(offset, 4), le(0, 2));
+    push(out, dir); push(out, end);
+    return new Uint8Array(out);
+  }
+  function toXlsx(header, rows) {
+    function x(v) { return String(v == null ? "" : v).replace(/[^\t\n\r\x20-\uD7FF\uD800-\uDFFF\uE000-\uFFFD]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+    function col(i) { return (i >= 26 ? col(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26)); }
+    var numCol = header.map(function (h) { return h === "Member #"; });
+    function row(cells, r, style) {
+      return '<row r="' + r + '">' + cells.map(function (v, i) {
+        var at = ' r="' + col(i) + r + '"' + (style ? ' s="1"' : ''), s = String(v == null ? "" : v);
+        if (!style && numCol[i] && /^[1-9]\d{0,8}$/.test(s)) return "<c" + at + "><v>" + s + "</v></c>";
+        return "<c" + at + ' t="inlineStr"><is><t xml:space="preserve">' + x(s) + "</t></is></c>"; // inline text: never run as a formula
+      }).join("") + "</row>";
+    }
+    var widths = header.map(function (h, i) { return Math.min(60, rows.reduce(function (w, r) { return Math.max(w, String(r[i] == null ? "" : r[i]).length); }, h.length) + 3); });
+    var XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = "http://schemas.openxmlformats.org/", MAIN = NS + "spreadsheetml/2006/main", REL = NS + "officeDocument/2006/relationships", CT = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
+    var sheet = XML + '<worksheet xmlns="' + MAIN + '"><sheetViews><sheetView workbookViewId="0"><pane xSplit="3" ySplit="1" topLeftCell="D2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols>' +
+      widths.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join("") + "</cols><sheetData>" +
+      row(header, 1, true) + rows.map(function (r, i) { return row(r, i + 2); }).join("") + "</sheetData></worksheet>";
+    return zip([
+      ["[Content_Types].xml", XML + '<Types xmlns="' + NS + 'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="' + CT + 'sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="' + CT + 'worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="' + CT + 'styles+xml"/></Types>'],
+      ["_rels/.rels", XML + '<Relationships xmlns="' + NS + 'package/2006/relationships"><Relationship Id="rId1" Type="' + REL + '/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ["xl/workbook.xml", XML + '<workbook xmlns="' + MAIN + '" xmlns:r="' + REL + '"><sheets><sheet name="Members" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+      ["xl/_rels/workbook.xml.rels", XML + '<Relationships xmlns="' + NS + 'package/2006/relationships"><Relationship Id="rId1" Type="' + REL + '/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + REL + '/styles" Target="styles.xml"/></Relationships>'],
+      ["xl/styles.xml", XML + '<styleSheet xmlns="' + MAIN + '"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf xfId="0"/><xf xfId="0" fontId="1" applyFont="1"/></cellXfs></styleSheet>'],
+      ["xl/worksheets/sheet1.xml", sheet]
+    ]);
+  }
+
   var api = {
     FIELDS: FIELDS, EXCLUDED_COLUMNS: EXCLUDED_COLUMNS, MAX_ROWS: MAX_ROWS,
     normalizeHeader: normalizeHeader, decodeBytes: decodeBytes, parseCsv: parseCsv, parseDate: parseDate,
     suggestMapping: suggestMapping, buildMembers: buildMembers, diffAgainst: diffAgainst, applyImport: applyImport,
-    fingerprint: fingerprint, csvCell: csvCell, toCsv: toCsv, zip5: zip5
+    fingerprint: fingerprint, csvCell: csvCell, toCsv: toCsv, toXlsx: toXlsx, zip5: zip5
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.MembershipImport = api;

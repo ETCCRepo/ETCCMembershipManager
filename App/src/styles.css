@@ -395,3 +395,29 @@ table.grid.access-table .btn { padding: 3px 6px; font-size: 10.5px; }
 @media (max-width: 700px) { .dev-view .panel table.grid.runs { font-size: 11px; } .dev-view .panel table.grid.runs .btn { padding: 4px 6px; font-size: 11px; } }
 .dev-view .panel table.grid.runs th .tk-th-label { flex: 0 1 auto; min-width: 0; }
 .dev-view .panel table.grid.runs th .tk-th-inner { gap: 2px; }
+
+/* Monthly Meeting supporting tables: only as wide as their contents, so related columns sit together; no inner scroll box */
+details.support.fit .tablewrap { display: inline-block; max-width: 100%; max-height: none; vertical-align: top; }
+details.support.fit table.grid { width: auto; min-width: 480px; }
+details.support.fit table.grid th, details.support.fit table.grid td { padding-left: 14px; padding-right: 28px; }
+details.support.fit table.grid td.num { text-align: center; padding-right: 14px; }
+details.support.fit table.grid .tk-th-inner.tk-num { justify-content: center; }
+
+/* Renewal dates by year: a year's start and end share one line (they wrap only on narrow screens) */
+.year-dates { display: flex; flex-wrap: wrap; column-gap: 36px; }
+
+/* Members list: zoom buttons and frozen first columns */
+.zoom-bar { display: inline-flex; align-items: center; gap: 6px; }
+.zoom-bar .count { min-width: 3.5em; text-align: center; }
+table.grid td.frozen { position: sticky; z-index: 1; background: inherit; }
+table.grid thead th.frozen { z-index: 3; }
+table.grid td.frozen:nth-child(3), table.grid th.frozen:nth-child(3) { box-shadow: 2px 0 0 #d5dae0; }
+@media print { table.grid { zoom: 1 !important; } }
+
+/* Print button on the Members list: the list only, small enough for every column on a landscape page */
+@media print {
+  body.print-list footer.app-footer, body.print-list .view > :not(.tablewrap) { display: none !important; }
+  body.print-list table.grid { font-size: 8px; }
+  body.print-list table.grid th, body.print-list table.grid td { position: static !important; padding: 2px 3px; white-space: normal; box-shadow: none; overflow-wrap: anywhere; }
+  body.print-list table.grid .help-icon { display: none; }
+}

@@ -63,7 +63,7 @@ if ($reqMember !== '' && (empty($REEDER_LINK_KEY) || hash_equals((string)$REEDER
     elseif (!$linkMember && !$byName && count($bySpouse) === 1) $linkMember = $bySpouse[0];
 }
 function reeder_optin_card($m, $h) {
-    $addr = trim(trim((string)($m['address'] ?? '')) . ', ' . trim((string)($m['city'] ?? '')) . ', ' . trim(trim((string)($m['state'] ?? '')) . ' ' . trim((string)($m['zip'] ?? ''))), ' ,');
+    $addr = trim(trim((string)($m['city'] ?? '')) . ', ' . trim(trim((string)($m['state'] ?? '')) . ' ' . trim((string)($m['zip'] ?? ''))), ' ,');
     return '<div style="background:#f6f7f9;border:1px solid #e3e6ea;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.5">' .
         '<b>' . $h(trim(($m['firstName'] ?? '') . ' ' . ($m['lastName'] ?? ''))) . '</b><br>' .
         ($addr !== '' ? $h($addr) . '<br>' : '') . $h($m['email'] ?? '') . '</div>';

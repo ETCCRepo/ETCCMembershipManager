@@ -283,13 +283,18 @@
     document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
-  // Addresses show for someone individually approved for the Membership Manager permission, or for an
-  // unlocked Admin (who can already see everything else about a member in the Developer menu).
-  function canSeeAddresses() { return !!(state.dev.unlocked || (window.__membershipSite && window.__membershipSite.hasMemberPermission)); }
-  function memberRows(members, hasMemberPerm) {
-    if (hasMemberPerm === undefined) hasMemberPerm = canSeeAddresses();
-    var cols = L.MEMBER_COLUMNS;
-    return { header: cols.map(function (c) { return c.label; }), rows: members.map(function (m) { return cols.map(function (c) { return c.key === "address" && !hasMemberPerm ? "" : L.displayValue(m, c); }); }) };
+  var STREET_NOTE = "Street addresses are only available on the club website.";
+  // Dropped Date is a column only while the Status filter is Dropped (then it shows even before any date is recorded).
+  function withDroppedDate(cols) {
+    var rest = cols.filter(function (c) { return c.key !== "droppedDate"; });
+    if (state.filters.status !== "Dropped") return rest;
+    var at = rest.map(function (c) { return c.key; }).indexOf("email");
+    rest.splice(at < 0 ? rest.length : at, 0, L.MEMBER_COLUMNS.filter(function (c) { return c.key === "droppedDate"; })[0]);
+    return rest;
+  }
+  function memberRows(members) {
+    var cols = withDroppedDate(L.MEMBER_COLUMNS);
+    return { header: cols.map(function (c) { return c.label; }), rows: members.map(function (m) { return cols.map(function (c) { return L.displayValue(m, c); }); }) };
   }
   function renderListModal() {
     var host = $("#listHost");
@@ -339,16 +344,14 @@
     var m = state.detailMember;
     if (!m) return;
     function close() { state.detailMember = null; renderDetailModal(); }
-    var hasMemberPerm = canSeeAddresses();
     var known = el("div", { class: "detail-grid" });
     L.MEMBER_COLUMNS.forEach(function (c) {
-      if (c.key === "address" && !hasMemberPerm) return;
       var v = L.displayValue(m, c);
       if (!v) return;
       known.appendChild(el("div", { class: "k", text: c.label }));
       known.appendChild(el("div", { class: "v", text: v }));
     });
-    var sections = [el("div", { class: "modal-section" }, [el("h4", { text: "Membership" }), known])];
+    var sections = [el("div", { class: "modal-section" }, [el("h4", { text: "Membership" }), known, el("div", { class: "hint", text: STREET_NOTE })])];
     if ((m.flags || []).length) {
       sections.push(el("div", { class: "modal-section" }, [el("h4", { text: "Data notes" }), el("div", { class: "hint", text: m.flags.map(flagText).join(" · ") })]));
     }
@@ -692,15 +695,35 @@
     charts.appendChild(chartPanel("% of members renewed, " + L.formatDate(c.start) + " to " + L.formatDate(c.end),
       C.timeLine([{ name: "% renewed", points: pts }], { start: c.start, end: c.end > t ? c.end : t, emptyText: t < c.start ? "Renewals open " + L.formatDate(c.start) + "; the line starts then." : undefined, ariaLabel: "Percent of members renewed over time" }),
       "One point per saved import this cycle, plus today. The trend fills in as daily imports are saved; earlier days were not recorded."));
+    // Renewals per day this cycle, from each renewed member's last renewal date (every day from the start, empty ones too).
+    var byDay = {}, days = [], unit = state.view === "households" ? "households" : "members";
+    rate.renewed.forEach(function (m) { var k = String(m.lastRenewalDate || "").slice(0, 10); (byDay[k] = byDay[k] || []).push(m); });
+    for (var d = new Date(c.start + "T00:00:00Z"); d.toISOString().slice(0, 10) <= t; d.setUTCDate(d.getUTCDate() + 1)) {
+      var iso = d.toISOString().slice(0, 10), who = byDay[iso] || [];
+      days.push({ label: (d.getUTCMonth() + 1) + "/" + d.getUTCDate(), date: iso, count: kindCount(who, unit), members: who });
+    }
+    charts.appendChild(chartPanel("Renewals by date", C.bar(days, {
+      ariaLabel: "Number of renewals by date", values: true, emptyText: t < c.start ? "Renewals open " + L.formatDate(c.start) + "." : "No renewal dates recorded yet.",
+      onSelect: function (x) { openList("Renewed on " + L.formatDate(x.date), x.members); }
+    }), "Number of " + unit + " who renewed on each day since " + L.formatDate(c.start) + ", from each one's last renewal date. Click a bar to see who."));
     var hist = R.renewalHistory(state.members, t, cfg, 2024).filter(function (h) { return h.pct !== null; });
     hist.forEach(function (h) { h.start = byName(h.start); h.kept = byName(h.kept); });
+    // The renewal period under way is included "so far": who has renewed by today out of this cycle's renewal pool.
+    var curYear = +c.start.slice(0, 4);
+    if (t >= c.start && rate.pct !== null && !hist.some(function (h) { return +h.year === curYear; })) {
+      var before = new Date(c.start + "T00:00:00Z"); before.setUTCDate(before.getUTCDate() - 1);
+      hist.push({ year: curYear, base: before.toISOString().slice(0, 10), ref: t, start: rate.pool, kept: rate.renewed, pct: rate.pct, current: true });
+    }
     var sd = L.formatDate("2001-" + cfg.snapshot).replace(/\/2001$/, "");
     function pctOf(h, kind) { var a = kindCount(h.start, kind); return a ? kindCount(h.kept, kind) / a * 100 : 0; }
-    var bars = hist.map(function (h) { return { label: String(h.year), count: r1(pctOf(h, state.view === "households" ? "households" : "members")), members: h.kept }; });
-    charts.appendChild(chartPanel("Renewed %, Since Club Express Migration", C.bar(bars, {
+    var bars = hist.map(function (h) { return { label: h.year + (h.current ? " so far" : ""), color: h.current ? "#d9737d" : undefined, count: r1(pctOf(h, state.view === "households" ? "households" : "members")), members: h.kept }; });
+    var renewedPanel = chartPanel("Renewed %, Since Club Express Migration", C.bar(bars, {
       ariaLabel: "Members on the snapshot date as a percent of members on December 31, by year", emptyText: "No snapshot dates have passed yet.",
-      onSelect: function (d) { var h = hist.filter(function (x) { return String(x.year) === d.label; })[0]; openList("Members on " + L.formatDate(h.ref) + " — " + d.count + "% (" + h.start.length + " on " + L.formatDate(h.base) + " ÷ " + h.kept.length + " on " + L.formatDate(h.ref) + ")", h.kept); }
-    }), "Each bar: (members after renewal ÷ members before renewal) × 100; members are counted the day before the renewal period starts and on " + sd + " the following year, leaving out people who joined after that year's new member auto renewal date. Bars are labeled by the year the renewal period starts. Years are skipped when ClubExpress no longer lists anyone who lapsed in them."));
+      onSelect: function (d) { var h = hist.filter(function (x) { return String(x.year) === d.label.slice(0, 4); })[0]; openList("Members on " + L.formatDate(h.ref) + " — " + d.count + "% (" + h.start.length + " on " + L.formatDate(h.base) + " ÷ " + h.kept.length + " on " + L.formatDate(h.ref) + ")", h.kept); }
+    }), "Each bar: (members after renewal ÷ members before renewal) × 100; members are counted the day before the renewal period starts and on " + sd + " the following year, leaving out people who joined after that year's new member auto renewal date. Bars are labeled by the year the renewal period starts. Years are skipped when ClubExpress no longer lists anyone who lapsed in them. The lighter \"so far\" bar is the current renewal period: who has renewed by today.");
+    charts.appendChild(renewedPanel);
+    var cur = hist.filter(function (h) { return h.current; })[0];
+    if (cur) (renewedPanel.querySelector(".sec-body") || renewedPanel).appendChild(el("div", { class: "hint", style: "font-weight:600", text: "Note: " + cur.year + " is a partial period (" + L.formatDate(c.start) + " through today, " + L.formatDate(t) + "; it ends " + L.formatDate(c.end) + "), so its percent will still change and is not yet comparable with full years." }));
     // Each count opens the member names behind it: the day before renewals start, the snapshot date, and who is in the first but not the second.
     function nameLink(list, title, date) {
       var a = el("a", { href: "#", text: mmhh(list) });
@@ -710,11 +733,11 @@
     var rows = hist.map(function (h) {
       var inKept = {}; h.kept.forEach(function (m) { inKept[m.key] = true; });
       var gone = h.start.filter(function (m) { return !inKept[m.key]; });
-      return el("tr", {}, [el("td", { text: String(h.year) }), nameLink(h.start, "Members on " + L.formatDate(h.base), "on " + L.formatDate(h.base)), nameLink(h.kept, "Members on " + L.formatDate(h.ref), "on " + L.formatDate(h.ref)),
-        nameLink(gone, "On " + L.formatDate(h.base) + " but not on " + L.formatDate(h.ref), L.formatDate(h.base) + " to " + L.formatDate(h.ref)), el("td", { text: h.pct === null ? "n/a" : viewKinds().map(function (k) { return r1(pctOf(h, k)) + "%"; }).join("/") })]);
+      return el("tr", {}, [el("td", { text: h.year + (h.current ? " so far" : "") }), nameLink(h.start, "Members on " + L.formatDate(h.base), "on " + L.formatDate(h.base)), nameLink(h.kept, "Members on " + L.formatDate(h.ref), "on " + L.formatDate(h.ref)),
+        nameLink(gone, h.current ? "Not yet renewed" : "On " + L.formatDate(h.base) + " but not on " + L.formatDate(h.ref), L.formatDate(h.base) + " to " + L.formatDate(h.ref)), el("td", { text: h.pct === null ? "n/a" : viewKinds().map(function (k) { return r1(pctOf(h, k)) + "%"; }).join("/") })]);
     });
     charts.appendChild(el("div", { class: "panel", style: "grid-column:1 / -1" }, [el("h3", { text: "Supporting table" }), el("div", { class: "tablewrap" }, [el("table", { class: "grid static" }, [
-      el("thead", {}, [el("tr", {}, ["Renewal year", "Before Renewal", "After Renewal", "Lost", "Renewed %"].map(function (x) { return el("th", { text: x }); }))]), el("tbody", {}, rows)])])]));
+      el("thead", {}, [el("tr", {}, ["Renewal year", "Before Renewal", "After Renewal", "Lost / not yet renewed", "Renewed %"].map(function (x) { return el("th", { text: x }); }))]), el("tbody", {}, rows)])])]));
     view.appendChild(charts);
     return view;
   }
@@ -747,7 +770,7 @@
       tbody.appendChild(tr);
     });
     if (!s.rows.length) tbody.appendChild(el("tr", {}, [el("td", { colspan: String(s.header.length), class: "empty-state", text: "Nothing to show for this selection." })]));
-    var det = el("details", { class: "support", open: "open" }, [el("summary", { text: "Supporting table" }), el("div", { class: "tablewrap" }, [tkEnhanceTable(el("table", { class: "grid static" }, [thead, tbody]), "section:" + key)])]);
+    var det = el("details", { class: "support fit", open: "open" }, [el("summary", { text: "Supporting table" }), el("div", { class: "tablewrap" }, [tkEnhanceTable(el("table", { class: "grid static" }, [thead, tbody]), "section:" + key)])]);
     panel.appendChild(det);
     if (s.note) panel.appendChild(el("div", { class: "hint", text: s.note }));
     return makeCollapsible(panel, "sec:" + key);
@@ -919,6 +942,32 @@
   function tkEnhanceTable(table, key) { tkEnhance(table, key); return table; }
 
   // ---------- Members directory ----------
+  // Members list: zoom (by default shrunk just enough that every column fits, no sideways scrolling) with the first
+  // three columns frozen for when it is zoomed in further. state.listZoom null = fit to the width.
+  function zoomTable(wrap, table) {
+    var FROZEN = 3, scale = 1;
+    var label = el("span", { class: "count", "aria-live": "polite" });
+    function btn(text, title, fn) { var b = el("button", { type: "button", class: "btn", title: title, "aria-label": title, text: text }); b.addEventListener("click", fn); return b; }
+    function step(d) { state.listZoom = Math.min(2, Math.max(0.4, Math.round((scale + d) * 10) / 10)); layout(); }
+    var bar = el("span", { class: "zoom-bar no-print" }, [btn("−", "Zoom out", function () { step(-0.1); }), label, btn("+", "Zoom in", function () { step(0.1); }),
+      btn("Fit", "Fit all columns to the width", function () { state.listZoom = null; layout(); })]);
+    function layout() {
+      if (!wrap.clientWidth) return;
+      table.style.zoom = "1";
+      scale = state.listZoom || Math.min(1, Math.floor(wrap.clientWidth / table.offsetWidth * 1000) / 1000);
+      table.style.zoom = String(scale);
+      label.textContent = Math.round(scale * 100) + "%";
+      var heads = table.tHead.rows[0].cells, left = 0, lefts = [];
+      for (var i = 0; i < FROZEN && i < heads.length; i++) { lefts.push(left); left += heads[i].offsetWidth; }
+      [].forEach.call(table.rows, function (tr) {
+        if (tr.cells.length < FROZEN) return;
+        lefts.forEach(function (x, i) { tr.cells[i].classList.add("frozen"); tr.cells[i].style.left = x + "px"; });
+      });
+    }
+    if (window.ResizeObserver) new ResizeObserver(layout).observe(wrap);
+    return { bar: bar, layout: layout };
+  }
+
   function buildMembersView() {
     var view = el("div", { class: "view" });
     if (!state.members.length) { view.appendChild(emptyRosterState()); return view; }
@@ -937,13 +986,11 @@
     var search = el("input", { type: "search", placeholder: "Search name, number, email, city…", value: state.search, "aria-label": "Search members" });
     var countEl = el("span", { class: "count" });
     var exp = el("button", { class: "btn" }, ["⬇ Export"]);
-    var toolbar = el("div", { class: "toolbar" }, [search, countEl, el("span", { class: "spacer" }), exp]);
+    var pr = el("button", { class: "btn", type: "button" }, ["🖨 Print"]), sh = el("button", { class: "btn", type: "button" }, ["↗ Share"]);
+    var toolbar = el("div", { class: "toolbar" }, [search, countEl, el("span", { class: "spacer" }), exp, pr, sh]);
     view.appendChild(toolbar);
-    var columns = L.visibleColumns(state.members);
-    // Street address is only for someone individually approved for the Membership Manager permission
-    // (a personal access link), not for anyone who only has the shared site password. The column header
-    // always shows, with a ? explaining why the data is blank, so its absence isn't mistaken for missing data.
-    var hasMemberPerm = canSeeAddresses();
+    view.appendChild(el("div", { class: "hint", text: STREET_NOTE }));
+    var columns = withDroppedDate(L.visibleColumns(state.members));
     // One checkbox column per permission -- only once the Admin menu has been unlocked this session (that is
     // the only time the server sends who is approved for what).
     var permHas = {};
@@ -963,7 +1010,6 @@
     }
     function dv(m, c) {
       if (c.perm) return permHas[c.key][String(m.memberNumber)] ? "✓" : "";
-      if (c.key === "address" && !hasMemberPerm) return "";
       return L.displayValue(m, c);
     }
     var thead = el("thead"), headRow = el("tr"), heads = [];
@@ -987,7 +1033,6 @@
         getChecked: function () { return state.colChecked[c.key] || null; },
         setChecked: function (set) { if (set) state.colChecked[c.key] = set; else delete state.colChecked[c.key]; renderBody(); refreshHeads(); }
       }));
-      if (c.key === "address") th.appendChild(el("span", { class: "help-icon", tabindex: "0", text: "?", title: "Shown only to someone individually approved for the Membership Manager permission (a personal access link) or an unlocked Admin, not to anyone signed in with only the shared site password." }));
       headRow.appendChild(th);
     });
     thead.appendChild(headRow);
@@ -995,6 +1040,8 @@
     clrCols.addEventListener("click", function () { state.colChecked = {}; renderBody(); refreshHeads(); });
     toolbar.insertBefore(clrCols, toolbar.querySelector(".spacer"));
     var tbody = el("tbody"), table = el("table", { class: "grid" }, [thead, tbody]), shown = [];
+    var wrap = el("div", { class: "tablewrap" }, [table]), zoom = zoomTable(wrap, table);
+    toolbar.insertBefore(zoom.bar, exp);
     function renderBody() {
       var base = filterBase().filter(function (m) {
         return columns.every(function (c) { var set = state.colChecked[c.key]; return !set || set.has(dv(m, c)); });
@@ -1016,11 +1063,32 @@
       });
       if (!shown.length) tbody.appendChild(el("tr", {}, [el("td", { colspan: String(columns.length), class: "empty-state", text: "No members match." })]));
       countEl.textContent = shown.length === state.members.length ? shown.length + " records" : shown.length + " of " + state.members.length + " records";
+      zoom.layout();
     }
     search.addEventListener("input", function () { state.search = search.value; renderBody(); });
-    exp.addEventListener("click", function () { var t = memberRows(shown, hasMemberPerm); download("members.csv", I.toCsv(t.header, t.rows)); });
+    exp.addEventListener("click", function () { var t = memberRows(shown); download("members.csv", I.toCsv(t.header, t.rows)); });
+    // Print: only the list as shown (search, filters and sort applied), without the cards and charts above it.
+    pr.addEventListener("click", function () {
+      var page = el("style", { text: "@page { size: landscape; margin: 8mm; }" });
+      function done() { document.body.classList.remove("print-list"); page.remove(); window.removeEventListener("afterprint", done); }
+      document.head.appendChild(page); document.body.classList.add("print-list");
+      window.addEventListener("afterprint", done);
+      window.print();
+    });
+    // Share: the app emails the listed members as an Excel file. Any signed-in visitor can.
+    sh.addEventListener("click", function () {
+      if (!shown.length) { window.alert("There are no members in the list to send."); return; }
+      var to = window.prompt("Email these " + shown.length + " members as an Excel file to (leave blank to send it to the admin mailbox):", "");
+      if (to === null) return;
+      var t = memberRows(shown), bytes = I.toXlsx(t.header, t.rows), bin = "";
+      for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      sh.disabled = true;
+      devApi("list_email", { to: to.trim(), count: shown.length, file: btoa(bin) }).then(function (j) {
+        window.alert(j && j.ok ? (j.message || "Sent.") : ((j && j.error) || "Could not send the email."));
+      }).catch(function () { window.alert("Could not reach the server. Nothing was sent."); }).then(function () { sh.disabled = false; });
+    });
     renderBody();
-    view.appendChild(el("div", { class: "tablewrap" }, [table]));
+    view.appendChild(wrap);
     return view;
   }
 
@@ -2028,7 +2096,7 @@
     function addYearRow(yy) {
       var yo = state.settings.renewalYears[yy] || {}, r = { year: yy, start: mdPicker(yy + " renewals start", yo.start || state.settings.renewalStart), end: mdPicker(yy + " renewals end", yo.end || state.settings.renewalEnd) };
       yearRows.push(r);
-      yearBox.appendChild(el("div", {}, [r.start.row, r.end.row]));
+      yearBox.appendChild(el("div", { class: "year-dates" }, [r.start.row, r.end.row]));
       addYearBtn.textContent = "Add Next Year renewal dates";
     }
     // The button adds the next year; press Save renewal dates to keep it.
@@ -2920,7 +2988,7 @@
     buildHeaderMenu();
     renderViews();
     // Check whether this browser already has an unlocked Admin session (e.g. from before a reload),
-    // even when the page opens straight to a tab other than Admin -- canSeeAddresses() and the
+    // even when the page opens straight to a tab other than Admin -- the
     // permission columns need state.dev.unlocked to be right immediately, not only after a visit to Admin.
     devApi("status").then(function (j) {
       var was = state.dev.unlocked;

@@ -148,7 +148,7 @@ const MEMBERSHIP_MAX_FIELD_LEN = 500;
 
 function membership_tracked_fields() {
     return ['memberNumber', 'primaryMemberNumber', 'memberLevel', 'lastName', 'firstName', 'middleInitial', 'spouseFirstName',
-        'spouseLastName', 'email', 'phone', 'cellPhone', 'address', 'address2', 'city', 'state', 'zip', 'country',
+        'spouseLastName', 'email', 'phone', 'cellPhone', 'city', 'state', 'zip', 'country',
         'membershipType', 'status', 'joinDate', 'expirationDate', 'lastRenewalDate', 'autoRenew', 'company', 'year', 'model', 'color'];
 }
 
@@ -161,6 +161,21 @@ function membership_clean_str($v) {
     $s = str_replace("\0", '', $s);
     if (!preg_match('//u', $s)) $s = mb_convert_encoding($s, 'UTF-8', 'UTF-8');
     return mb_substr(trim($s), 0, MEMBERSHIP_MAX_FIELD_LEN);
+}
+
+// Street addresses are not kept or shown. Records saved before that change are scrubbed whenever they are read.
+function membership_is_street_field($k) {
+    return !preg_match('/e[ _-]?mail/i', (string)$k) && preg_match('/address|street/i', (string)$k) === 1;
+}
+
+function membership_without_street($members) {
+    if (!is_array($members)) return [];
+    foreach ($members as &$m) {
+        if (!is_array($m)) continue;
+        foreach (array_keys($m) as $k) if (membership_is_street_field($k)) unset($m[$k]);
+        if (is_array($m['fields'] ?? null)) foreach (array_keys($m['fields']) as $k) if (membership_is_street_field($k)) unset($m['fields'][$k]);
+    }
+    return $members;
 }
 
 // Returns a sanitized member record, or a string describing why it was refused.
@@ -187,7 +202,7 @@ function membership_validate_member($m) {
     if (is_array($m['fields'] ?? null)) {
         foreach (array_slice($m['fields'], 0, 100, true) as $k => $v) {
             $k = membership_clean_str($k);
-            if ($k === '' || in_array(strtolower(str_replace([' ', '-'], '_', $k)), ['login_name', 'date_of_birth', 'spouse_birthday', 'anniversary', 'gender', 'pronoun_name'], true)) continue;
+            if ($k === '' || in_array(strtolower(str_replace([' ', '-'], '_', $k)), ['login_name', 'date_of_birth', 'spouse_birthday', 'anniversary', 'gender', 'pronoun_name'], true) || membership_is_street_field($k)) continue;
             $fields[$k] = membership_clean_str($v);
         }
     }
@@ -205,9 +220,24 @@ function membership_fingerprint($m) {
 // roster. "partial": merge by key. Members absent from a full file are
 // counted (notInFile) but never marked resigned — they simply are not in the
 // current roster; earlier snapshots still record them.
-function membership_apply_import($current, $incoming, $mode) {
+// ClubExpress gives no dropped date, so it is recorded here: the day (Eastern) an import first shows a stored member as
+// Dropped. It stays while they remain Dropped and is cleared when they are not. Anyone already Dropped before this was
+// recorded, or first seen as Dropped, has no date -- it is never guessed.
+function membership_dropped_date($before, $after, $today) {
+    $dropped = function ($m) { return is_array($m) && strcasecmp(trim((string)($m['status'] ?? '')), 'Dropped') === 0; };
+    if (!$dropped($after) || !is_array($before)) return '';
+    return $dropped($before) ? (string)($before['droppedDate'] ?? '') : $today;
+}
+
+function membership_apply_import($current, $incoming, $mode, $today = null) {
+    if ($today === null) $today = (new DateTime('now', new DateTimeZone('America/New_York')))->format('Y-m-d');
     $byKey = [];
     foreach ($current as $m) $byKey[$m['key'] ?? ''] = $m;
+    foreach ($incoming as &$in) {
+        $d = membership_dropped_date($byKey[$in['key']] ?? null, $in, $today);
+        if ($d !== '') $in['droppedDate'] = $d; else unset($in['droppedDate']);
+    }
+    unset($in);
     $added = $updated = $unchanged = 0;
     $seen = [];
     foreach ($incoming as $m) {
@@ -572,7 +602,7 @@ function membership_permission_check($key, $memberNumber) {
 // this is the one place that unwraps it, so nothing else has to remember the shape.
 function membership_roster() {
     $data = membership_read_json(membership_members_file(), []);
-    return isset($data['members']) && is_array($data['members']) ? $data['members'] : [];
+    return membership_without_street($data['members'] ?? []);
 }
 
 // A couple sharing one household email are two separate roster rows with the same address (normal for this
@@ -1046,7 +1076,7 @@ function membership_import_commit($rawMembers, $rawRejected, $mode, $sourceFile,
 
     $result = membership_with_lock(membership_members_file(), function () use ($incoming, $rejected, $mode, $sourceFile, $source, $id, $guard, $skipUnchanged) {
         $data = membership_read_json(membership_members_file(), []);
-        $current = isset($data['members']) && is_array($data['members']) ? $data['members'] : [];
+        $current = membership_without_street($data['members'] ?? []);
         if ($mode === 'full' && $guard > 0 && count($current) >= 20 && count($incoming) < $guard * count($current)) {
             return ['refused' => 'The export has ' . count($incoming) . ' members but the site has ' . count($current) . '; that looks incomplete, so nothing was changed.'];
         }
@@ -1235,7 +1265,7 @@ const MEMBERSHIP_REEDER_MIN_GAP = 43200; // at most one email per member per 12 
 
 const MEMBERSHIP_REEDER_FIELDS = [
     'firstName' => 'First name', 'lastName' => 'Last name', 'fullName' => 'Full name', 'memberNumber' => 'Member number',
-    'email' => 'Email', 'phone' => 'Phone', 'address' => 'Address', 'city' => 'City', 'state' => 'State', 'zip' => 'Zip',
+    'email' => 'Email', 'phone' => 'Phone', 'city' => 'City', 'state' => 'State', 'zip' => 'Zip',
     'membershipType' => 'Membership type', 'status' => 'Status', 'joinDate' => 'Join date', 'expirationDate' => 'Expiration date',
     'spouseFirstName' => 'Spouse first name', 'year' => 'Corvette year', 'model' => 'Corvette model', 'color' => 'Corvette color',
     'signedInAt' => 'Sign-in date and time',
@@ -1258,10 +1288,10 @@ function membership_reeder_settings() {
         'lastScheduledMonth' => (string)($d['lastScheduledMonth'] ?? ''),
         'lastScheduledRun' => is_array($d['lastScheduledRun'] ?? null) ? $d['lastScheduledRun'] : null,
         'subject' => $subject,
-        'body' => (string)($d['body'] ?? "A Reeder Rewards member signed in to the ETCC Membership Manager.\n\n" .
+        'body' => str_replace(['{{address}}, ', '{{address}}'], '', (string)($d['body'] ?? "A Reeder Rewards member signed in to the ETCC Membership Manager.\n\n" .
             "Name: {{fullName}}\nMember #: {{memberNumber}}\nEmail: {{email}}\nPhone: {{phone}}\n" .
-            "Address: {{address}}, {{city}}, {{state}} {{zip}}\nCorvette: {{year}} {{model}} ({{color}})\n" .
-            "Membership: {{membershipType}}, {{status}}, expires {{expirationDate}}\n\nSigned in: {{signedInAt}}\n"),
+            "Location: {{city}}, {{state}} {{zip}}\nCorvette: {{year}} {{model}} ({{color}})\n" .
+            "Membership: {{membershipType}}, {{status}}, expires {{expirationDate}}\n\nSigned in: {{signedInAt}}\n")),
     ];
 }
 
@@ -1379,8 +1409,8 @@ function membership_reeder_pending($r) {
 // One member's entry in the email: name, number, what happened and when, then address / email / phone when known.
 function membership_reeder_line($name, $number, $what, $when, $m) {
     $line = '  - ' . $name . ' (#' . $number . ') - ' . $what . ' ' . membership_report_date($when);
-    $addr = trim(trim((string)($m['address'] ?? '')) . ', ' . trim((string)($m['city'] ?? '')) . ', ' . trim(trim((string)($m['state'] ?? '')) . ' ' . trim((string)($m['zip'] ?? ''))), ' ,');
-    if ($addr !== '') $line .= "\n      Address: " . $addr;
+    $addr = trim(trim((string)($m['city'] ?? '')) . ', ' . trim(trim((string)($m['state'] ?? '')) . ' ' . trim((string)($m['zip'] ?? ''))), ' ,');
+    if ($addr !== '') $line .= "\n      Location: " . $addr;
     if (trim((string)($m['email'] ?? '')) !== '') $line .= "\n      Email: " . trim((string)$m['email']);
     if (trim((string)($m['phone'] ?? '')) !== '') $line .= "\n      Phone: " . trim((string)$m['phone']);
     return $line;
@@ -1400,7 +1430,7 @@ function membership_reeder_queue_removed($memberNumber) {
     $m = [];
     foreach (membership_roster() as $x) { if ((string)($x['memberNumber'] ?? '') === $memberNumber) { $m = $x; break; } }
     $entry = ['memberNumber' => $memberNumber, 'name' => trim(($m['firstName'] ?? '') . ' ' . ($m['lastName'] ?? '')), 'optedOutAt' => gmdate('c'),
-        'address' => $m['address'] ?? '', 'city' => $m['city'] ?? '', 'state' => $m['state'] ?? '', 'zip' => $m['zip'] ?? '',
+        'city' => $m['city'] ?? '', 'state' => $m['state'] ?? '', 'zip' => $m['zip'] ?? '',
         'email' => $m['email'] ?? '', 'phone' => $m['phone'] ?? ''];
     foreach (membership_reeder_rows() as $r) {
         if ((string)$r['memberNumber'] === $memberNumber && !empty($r['optedOutAt'])) $entry['optedOutAt'] = $r['optedOutAt'];
