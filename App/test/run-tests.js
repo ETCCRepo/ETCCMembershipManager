@@ -196,6 +196,10 @@ test("percent change is undefined (not infinity) when the prior period is zero",
 console.log("Metrics");
 var suspect = R.suspectJoinDates(members);
 var peoplePool = R.pool(members, {});
+test("picking the Role type is an explicit request for role accounts", function () {
+  eq(R.pool(members, { types: ["Role"] }).length, 3);
+});
+
 test("role accounts are excluded from member counts by default", function () {
   eq(peoplePool.length, members.length - 3);
   eq(R.pool(members, { includeRoles: true }).length, members.length);

@@ -1327,7 +1327,7 @@ function membership_reeder_list() {
     $out = [];
     foreach (membership_reeder_rows() as $r) {
         $m = $byNumber[(string)$r['memberNumber']] ?? null;
-        if (!$m) continue;
+        if (!$m || !empty($m['isRole'])) continue;
         $out[] = ['memberNumber' => $r['memberNumber'], 'name' => trim(($m['firstName'] ?? '') . ' ' . ($m['lastName'] ?? '')),
             'email' => $m['email'] ?? '', 'addedAt' => $r['addedAt'] ?? null, 'lastNotifiedAt' => $r['lastNotifiedAt'] ?? null,
             'optedOutAt' => $r['optedOutAt'] ?? null,
@@ -1335,6 +1335,23 @@ function membership_reeder_list() {
             'statusChangedAt' => $r['statusChangedAt'] ?? max($r['addedAt'] ?? '', $r['optedOutAt'] ?? '')];
     }
     return $out;
+}
+
+// Only one member per household may be in the program. Returns the name of ANOTHER member of this member's household who
+// is currently enrolled, or '' when the household is free.
+function membership_reeder_household_holder($memberNumber) {
+    $memberNumber = trim((string)$memberNumber);
+    $byNumber = [];
+    foreach (membership_roster() as $m) { if (!empty($m['memberNumber']) && empty($m['isRole'])) $byNumber[(string)$m['memberNumber']] = $m; }
+    $household = (string)($byNumber[$memberNumber]['household'] ?? '');
+    if ($household === '') return '';
+    foreach (membership_reeder_rows() as $r) {
+        $n = (string)$r['memberNumber'];
+        if ($n === $memberNumber || !empty($r['optedOutAt'])) continue;
+        $m = $byNumber[$n] ?? null;
+        if ($m && (string)($m['household'] ?? '') === $household) return trim(($m['firstName'] ?? '') . ' ' . ($m['lastName'] ?? ''));
+    }
+    return '';
 }
 
 // Opts a member in (or back in), or opts them out. An opt-out keeps the entry (marked optedOutAt) so the Reeder Rewards
@@ -1348,6 +1365,7 @@ function membership_reeder_set($memberNumber, $enrolled) {
         $idx = null;
         foreach ($rows as $i => $r) { if ((string)$r['memberNumber'] === $memberNumber) $idx = $i; }
         if ($enrolled) {
+            if (($idx === null || !empty($rows[$idx]['optedOutAt'])) && membership_reeder_household_holder($memberNumber) !== '') return false;
             if ($idx === null) {
                 $rows[] = ['memberNumber' => $memberNumber, 'addedAt' => gmdate('c'), 'statusChangedAt' => gmdate('c')];
             } else {

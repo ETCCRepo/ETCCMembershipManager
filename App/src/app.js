@@ -101,6 +101,10 @@
   };
 
   // ---------- derived data ----------
+  // Role accounts (officer positions) are not members: every page uses people() unless they were explicitly asked for.
+  function people() { return (state.members || []).filter(function (m) { return !R.isRole(m); }); }
+  function rolesAsked() { return state.includeRoles || /^role$/i.test(state.filters.type); }
+  function listedPeople() { return rolesAsked() ? state.members : people(); }
   function filteredPool() {
     var f = state.filters;
     return R.pool(state.members, {
@@ -119,7 +123,7 @@
   function currentPeriod() { return R.period(state.preset, today(), state.periodMode, state.custom); }
   function distinct(key) {
     var seen = {};
-    state.members.forEach(function (m) { seen[m[key] || "(blank)"] = true; });
+    (key === "membershipType" ? state.members : listedPeople()).forEach(function (m) { seen[m[key] || "(blank)"] = true; });
     return Object.keys(seen).sort();
   }
 
@@ -309,6 +313,7 @@
     st.members.forEach(function (m) {
       var tr = el("tr", {}, cols.map(function (c) { return el("td", { text: c[1](m) || "" }); }));
       tr.addEventListener("click", function () { state.detailMember = m; renderDetailModal(); });
+      tr._member = m;
       tbody.appendChild(tr);
     });
     var closeBtn = el("button", { class: "btn" }, ["✕ Close"]);
@@ -317,9 +322,22 @@
     var prn = el("button", { class: "btn" }, ["🖨 Print"]);
     prn.addEventListener("click", printModal);
     var exp = el("button", { class: "btn" }, ["⬇ Export"]);
-    exp.addEventListener("click", function () { var t = memberRows(st.members); download("members.csv", I.toCsv(t.header, t.rows)); });
-    var body = [el("div", { class: "count", text: num(st.members.length) + " record" + (st.members.length === 1 ? "" : "s") + (st.note ? " · " + st.note : "") })];
-    body.push(st.members.length ? el("div", { class: "tablewrap modal-table" }, [tkEnhanceTable(el("table", { class: "grid" }, [thead, tbody]), st.tkKey || (st.tkKey = "list#" + (++tkSeq)))]) : el("div", { class: "empty-state", text: "No members." }));
+    // Export what is on screen: rows left by the column filters, in the order shown.
+    exp.addEventListener("click", function () {
+      var shown = [].filter.call(tbody.rows, function (r) { return r.style.display !== "none"; }).map(function (r) { return r._member; });
+      var t = memberRows(shown); download("members.csv", I.toCsv(t.header, t.rows));
+    });
+    // The count follows the column filters ("12 of 374 records"); the listener is in place before the table is enhanced.
+    var countEl = el("div", { class: "count", "aria-live": "polite" });
+    function showCount(shown) {
+      var total = st.members.length;
+      countEl.textContent = (shown === total ? "" : num(shown) + " of ") + num(total) + " record" + (total === 1 ? "" : "s") + (st.note ? " · " + st.note : "");
+    }
+    showCount(st.members.length);
+    var listTable = el("table", { class: "grid" }, [thead, tbody]);
+    listTable.addEventListener("tkfilter", function (e) { showCount(e.detail.shown); });
+    var body = [countEl];
+    body.push(st.members.length ? el("div", { class: "tablewrap modal-table" }, [tkEnhanceTable(listTable, st.tkKey || (st.tkKey = "list#" + (++tkSeq)))]) : el("div", { class: "empty-state", text: "No members." }));
     var modal = el("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": st.title }, [
       el("div", { class: "modal-head" }, [el("h3", { text: st.title }), prn, exp, closeBtn]),
       el("div", { class: "modal-body" }, body)
@@ -502,7 +520,7 @@
     function newBetween(a, b) { return R.newMembers(pool, a, b, suspect).members; }
     function newIn(key) { var p = R.period(key, t, "rolling"); return newBetween(p.start, p.end); }
     var last = newBetween(mLast.start, mLast.end), nNow = mNow.start <= t ? newBetween(mNow.start, t) : [];
-    growth.appendChild(kpi("Membership", mmhh(active), "today", function () { openList("Membership (active members)", active); }));
+    growth.appendChild(kpi("Membership", mmhh(active), "today", function () { openList("Membership (active members)", active); }, "Count reflects single, couple and honorary memberships."));
     if (totalOnly) return;
     growth.appendChild(kpi("New this month so far", mmhh(nNow), mNow.start <= t ? L.formatDate(mNow.start) + " to today · meeting " + L.formatDate(mNow.end) : "month begins " + L.formatDate(mNow.start), function () { openList("New members — this month so far", nNow, mNow.start <= t ? L.formatDate(mNow.start) + " to today" : ""); }));
     growth.appendChild(kpi("New last month", mmhh(last), mLast.label + " · 3 months " + mmhh(newIn("3m")) + " · year " + mmhh(newIn("12m")), function () { openList("New members — last month", last, mLast.label); }));
@@ -905,6 +923,7 @@
         if (!show) filtered = true;
       });
       var visible = data.filter(function (r) { return r.style.display !== "none"; });
+      table.dispatchEvent(new CustomEvent("tkfilter", { detail: { shown: visible.length, total: data.length } }));
       if (cap) cap.style.display = Object.keys(st.checked).length ? "" : "none";
       totalRows.forEach(function (tr) {
         Array.prototype.forEach.call(tr.cells, function (c, idx) {
@@ -971,7 +990,7 @@
   function buildMembersView() {
     var view = el("div", { class: "view" });
     if (!state.members.length) { view.appendChild(emptyRosterState()); return view; }
-    view.appendChild(el("div", { class: "loadedinfo", text: state.members.length + " records" }));
+    view.appendChild(el("div", { class: "loadedinfo", text: listedPeople().length + " records" }));
     // Whole-club "Membership and growth" cards, as on the Dashboard.
     var growth = el("div", { class: "kpi-grid" });
     appendGrowthCards(growth, R.pool(state.members, { status: ["Active"] }), R.suspectJoinDates(state.members));
@@ -1017,7 +1036,7 @@
     function filterBase() {
       var f = state.filters;
       return R.pool(state.members, { includeRoles: true, status: f.status ? [f.status] : null, types: f.type ? [f.type] : null, states: f.state ? [f.state] : null, cities: f.city ? [f.city] : null })
-        .filter(function (m) { return state.includeRoles || !R.isRole(m); });
+        .filter(function (m) { return rolesAsked() || !R.isRole(m); });
     }
     function refreshHeads() { heads.forEach(function (h) { h.refresh(); }); }
     columns.forEach(function (c) {
@@ -1062,7 +1081,8 @@
         tbody.appendChild(tr);
       });
       if (!shown.length) tbody.appendChild(el("tr", {}, [el("td", { colspan: String(columns.length), class: "empty-state", text: "No members match." })]));
-      countEl.textContent = shown.length === state.members.length ? shown.length + " records" : shown.length + " of " + state.members.length + " records";
+      var total = listedPeople().length;
+      countEl.textContent = shown.length === total ? shown.length + " records" : shown.length + " of " + total + " records";
       zoom.layout();
     }
     search.addEventListener("input", function () { state.search = search.value; renderBody(); });
@@ -1388,7 +1408,7 @@
       var parts = x.split(","), last = parts[0] || "", first = parts.slice(1).join(" ");
       return { num: num, last: normName(last), first: normName(first) };
     }
-    var roster = state.members || [], byNumber = {};
+    var roster = state.members || [], byNumber = {}; // includes roles so their report rows can be recognised and dropped
     roster.forEach(function (m) { if (m.memberNumber) byNumber[String(m.memberNumber)] = m; });
     function nameOk(m, pn) { return normName(m.lastName) === pn.last && (normName(m.firstName) === pn.first || pn.first.indexOf(normName(m.firstName)) === 0 || normName(m.firstName).indexOf(pn.first) === 0); }
     function matchRow(r) {
@@ -1409,6 +1429,9 @@
       return byNum || null;
     }
     var matched = rows.map(matchRow);
+    var keep = matched.map(function (m) { return !(m && R.isRole(m)); });
+    rows = rows.filter(function (r, i) { return keep[i]; });
+    matched = matched.filter(function (m, i) { return keep[i]; });
     var hh = {};
     rows.forEach(function (r, i) { var m = matched[i]; hh[m ? "h:" + (m.household || m.memberNumber) : "x:" + (String(r.email || "").trim().toLowerCase() || String(r.name || "").toLowerCase())] = true; });
     var hhCount = Object.keys(hh).length;
@@ -1488,7 +1511,7 @@
   function buildReederView() {
     var view = el("div", { class: "view" });
     var byNumber = {};
-    state.members.forEach(function (m) { byNumber[String(m.memberNumber)] = m; });
+    people().forEach(function (m) { byNumber[String(m.memberNumber)] = m; });
     var rows = state.reeder.map(function (r) { return { m: byNumber[String(r.memberNumber)], r: r}; })
       .filter(function (x) { return x.m; })
       .sort(function (a, b) { return String(b.r.addedAt || "").localeCompare(String(a.r.addedAt || "")); });
@@ -2458,7 +2481,7 @@
         var q = search.value.trim().toLowerCase();
         results.innerHTML = "";
         if (!q) return;
-        var matches = (state.members || []).filter(function (m) {
+        var matches = people().filter(function (m) {
           return !approvedByNumber[m.memberNumber] && (
             (L.fullName(m) || "").toLowerCase().indexOf(q) !== -1 || String(m.memberNumber || "").toLowerCase().indexOf(q) !== -1
           );
@@ -2606,6 +2629,11 @@
     rwBox.appendChild(el("h4", { text: "Members in the program (" + rwIn.length + (rw.members.length > rwIn.length ? ", " + (rw.members.length - rwIn.length) + " opted out" : "") + ")" }));
     var rwEnrolled = {};
     rw.members.forEach(function (r) { if (!r.optedOutAt) rwEnrolled[r.memberNumber] = r; });
+    // Households that had two members enrolled before the one-per-household rule: listed for the admin to resolve.
+    var byHousehold = {};
+    people().forEach(function (m) { if (rwEnrolled[m.memberNumber] && m.household) (byHousehold[m.household] = byHousehold[m.household] || []).push(L.fullName(m) || m.memberNumber); });
+    var doubles = Object.keys(byHousehold).filter(function (k) { return byHousehold[k].length > 1; });
+    if (doubles.length) rwBox.appendChild(el("div", { class: "errors", text: "⚠ More than one member enrolled in the same household: " + doubles.map(function (k) { return byHousehold[k].join(" and "); }).join("; ") + ". Opt one of each out." }));
     if (!rw.members.length) rwBox.appendChild(el("div", { class: "hint", text: "Nobody has opted in yet." }));
     else rwBox.appendChild(el("div", { class: "tablewrap" }, [tkEnhanceTable(el("table", { class: "grid static" }, [
       el("thead", {}, [el("tr", {}, ["Name", "Email", "Member #", "Opt-In", "Opt-Out", "Status", "Status Changed", "Notified Reeder", ""].map(function (h) { return el("th", { text: h }); }))]),
@@ -2640,14 +2668,17 @@
       var q = rwSearch.value.trim().toLowerCase();
       rwResults.innerHTML = "";
       if (!q) return;
-      var matches = (state.members || []).filter(function (m) {
+      // One member per household: a second member is shown with a warning instead of an Add button.
+      var taken = {};
+      people().forEach(function (m) { if (rwEnrolled[m.memberNumber] && m.household) taken[m.household] = L.fullName(m) || m.memberNumber; });
+      var matches = people().filter(function (m) {
         return !rwEnrolled[m.memberNumber] && ((L.fullName(m) || "").toLowerCase().indexOf(q) !== -1 || String(m.memberNumber || "").toLowerCase().indexOf(q) !== -1);
       }).slice(0, 15);
       if (!matches.length) { rwResults.appendChild(el("div", { class: "hint", text: "No match (or already in the program)." })); return; }
       rwResults.appendChild(el("table", { class: "grid static" }, [el("tbody", {}, matches.map(function (m) {
         var add = el("button", { class: "btn primary", type: "button" }, ["Add"]);
         add.addEventListener("click", function () { rwCall("reeder_member_set", { memberNumber: m.memberNumber, enrolled: true }, add, "Added " + (L.fullName(m) || m.memberNumber) + " to the program."); });
-        return el("tr", {}, [el("td", { text: L.fullName(m) || "" }), el("td", { text: m.email || "" }), el("td", { text: String(m.memberNumber || "") }), el("td", {}, [add])]);
+        return el("tr", {}, [el("td", { text: L.fullName(m) || "" }), el("td", { text: m.email || "" }), el("td", { text: String(m.memberNumber || "") }), el("td", {}, [taken[m.household] ? el("span", { class: "errors", text: "⚠ " + taken[m.household] + " is already enrolled. Only one card is issued per household." }) : add])]);
       }))]));
     });
     rwBox.appendChild(el("div", { class: "toolbar" }, [rwSearch]));

@@ -104,7 +104,8 @@
   function pool(members, opts) {
     opts = opts || {};
     var out = members.filter(function (m) {
-      if (!opts.includeRoles && isRole(m)) return false;
+      // Role accounts are left out unless asked for: the includeRoles option, or "Role" picked as a type.
+      if (!opts.includeRoles && isRole(m) && !(opts.types && opts.types.some(function (t) { return /^role$/i.test(t); }))) return false;
       if (opts.status && opts.status.length && opts.status.indexOf(m.status || "(blank)") === -1) return false;
       if (opts.types && opts.types.length && opts.types.indexOf(m.membershipType || "(blank)") === -1) return false;
       if (opts.states && opts.states.length && opts.states.indexOf(m.state || "(blank)") === -1) return false;

@@ -51,7 +51,7 @@ function dev_status() {
         'phpVersion' => PHP_VERSION,
         'dataFolderWritable' => is_writable(membership_data_dir()),
         'rosterFilePresent' => is_file(membership_members_file()),
-        'rosterRecords' => isset($members['members']) && is_array($members['members']) ? count($members['members']) : 0,
+        'rosterRecords' => isset($members['members']) && is_array($members['members']) ? count(array_filter($members['members'], function ($m) { return empty($m['isRole']); })) : 0, // role accounts are not members
         'lastImport' => $members['importedAt'] ?? null,
         'snapshots' => count(glob($snapDir . '/*.json') ?: []),
         'importBatches' => count(membership_read_json(membership_import_log_file(), [])),
@@ -173,6 +173,8 @@ if ($action === 'reeder_member_set') {
     $mn = trim((string)($body['memberNumber'] ?? ''));
     if ($mn === '') dev_out(422, ['ok' => false, 'error' => 'Missing member number.']);
     $enroll = !empty($body['enrolled']);
+    $holder = $enroll ? membership_reeder_household_holder($mn) : '';
+    if ($holder !== '') dev_out(422, ['ok' => false, 'error' => 'Only one card is issued per household. ' . $holder . ' is already enrolled for this household.']);
     if (!membership_reeder_set($mn, $enroll)) dev_out(500, ['ok' => false, 'error' => 'Could not save that change.']);
     dev_out(200, array_merge(dev_status(), ['message' => $enroll ? 'Member opted in to the Reeder Rewards.' : 'Member opted out of the Reeder Rewards.']));
 }

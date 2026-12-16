@@ -86,8 +86,15 @@ if ($token !== '') {
         $html = '<div class="errors"><p style="margin:0">This link is invalid or has expired.</p></div><p style="text-align:center"><a href="reeder-optin.php">Start again</a></p>';
     } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ok = true;
-        foreach ($parsed[1] as $n) { if (!membership_reeder_set($n, $parsed[0] === 'in')) $ok = false; }
-        $html = $ok
+        $holder = ''; $enrolledAny = false;
+        foreach ($parsed[1] as $n) {
+            // One per household: a couple sharing an email gets one enrollment; the other is skipped, not an error.
+            $other = $parsed[0] === 'in' ? membership_reeder_household_holder($n) : '';
+            if ($other !== '' && !membership_reeder_is_enrolled($n)) { $holder = $other; continue; }
+            if (!membership_reeder_set($n, $parsed[0] === 'in')) $ok = false; else $enrolledAny = true;
+        }
+        if ($ok && !$enrolledAny && $holder !== '') $html = '<div class="errors"><p style="margin:0">Only one card is issued per household.</p></div>' . $okBtn;
+        else $html = $ok
             ? '<p class="success">' . ($parsed[0] === 'in' ? 'You are opted in to the Reeder Rewards.' : 'You are opted out of the Reeder Rewards.') . '</p>' . $okBtn
             : '<div class="errors"><p style="margin:0">Could not save that right now. Please try again in a moment.</p></div>';
     } else {
@@ -101,8 +108,13 @@ if ($token !== '') {
             if (!$m) continue;
             $who .= reeder_optin_card($m, $h);
         }
-        $html = '<form method="post"><input type="hidden" name="t" value="' . $h($token) . '">' . $who .
+        $blocked = $parsed[0] === 'in' && count($parsed[1]) > 0;
+        foreach ($parsed[1] as $n) { if (membership_reeder_is_enrolled($n) || membership_reeder_household_holder($n) === '') $blocked = false; }
+        $html = $blocked
+            ? $who . '<div class="errors"><p style="margin:0"><b>Warning:</b> Only one card is issued per household.</p></div>' . $okBtn
+            : '<form method="post"><input type="hidden" name="t" value="' . $h($token) . '">' . $who .
             '<p style="text-align:center">Confirm that you want to <b>' . ($parsed[0] === 'in' ? 'opt in to' : 'opt out of') . '</b> the Reeder Rewards.</p>' .
+            ($parsed[0] === 'in' ? '<p style="text-align:center;font-size:13px">Only one card is issued per household.</p>' : '') .
             '<button type="submit" class="btn">Confirm</button></form>';
     }
 } else {
@@ -155,6 +167,10 @@ if ($token !== '') {
         $actionButtons = $linkMember
             ? (membership_reeder_is_enrolled($linkMember['memberNumber'] ?? '') ? $mkBtn('out', 'Opt-Out', true) : $mkBtn('in', 'Opt-In', true))
             : $mkBtn('in', 'Opt-In', true) . $mkBtn('out', 'Opt-Out', false);
+        if ($linkMember && !membership_reeder_is_enrolled($linkMember['memberNumber'] ?? '') && membership_reeder_household_holder($linkMember['memberNumber'] ?? '') !== '') {
+            $html .= '<div class="errors"><p style="margin:0"><b>Warning:</b> Only one card is issued per household.</p></div>';
+            $actionButtons = '';
+        }
         $html .= '<form method="post">' .
             ($linkMember
                 ? reeder_optin_card($linkMember, $h) . '<input type="hidden" name="member" value="' . $h($reqMember) . '"><input type="hidden" name="k" value="' . $h($linkKey) . '">'
