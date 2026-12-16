@@ -1,6 +1,6 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-16 (tenth session) — Members list fits all columns (zoom, frozen columns, Print, emailed Excel Share, Dropped Date); Renewals got a by-date chart and the current period; street addresses removed. Checkpointed (live v2026.12.16.08.01, checkpoint `7954c54`).
+**Last updated:** 2026-12-16 (eleventh session) — Role accounts left out everywhere unless asked for; one Reeder Rewards card per household; list count and Export follow column filters; Membership card help note. Checkpointed (live v2026.12.16.17.58, checkpoint `04528b6`).
 
 ## What this is
 
@@ -22,6 +22,16 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-16 (eleventh session) — Role accounts, one Reeder card per household, filtered list window
+
+- **Role accounts** (owner: leave out of all statistics and pages unless explicitly requested). "Requested" = the "Include role accounts" tick or Type = Role (`R.pool` honors the type; `people()`, `rolesAsked()`, `listedPeople()` in `app.js`). Also excluded from Not Logged In, Reeder list (`membership_reeder_list`), search pickers and Admin roster count. Role accounts can still sign in; import preview/history still count every file row. Whole-club pages always exclude them.
+- **One Reeder card per household** (`membership_reeder_household_holder` in `lib.php`; `membership_reeder_set` refuses a second). Warning text is the owner's: "Only one card is issued per household" (opt-in page, confirmation page, Admin picker, Admin opt-back-in). The public email form shows it only after the emailed link. Couple sharing one email: only one is enrolled. Households that already had two enrolled are not changed; the Reeder Rewards tab lists them for the admin.
+- List window (click-through): count shows "N of M records" (`tkfilter` event from `tkEnhance`); Export writes only the filtered rows in shown order.
+- Membership card has a "?" note: count reflects single, couple and honorary memberships.
+
+Verified: `npm test` 95 passed; `php -l` on changed PHP; upload sizes match.
+**Not verified:** none of this was clicked through on the live site; the opt-in flow was not exercised.
 
 ### 2026-12-16 (tenth session) — Members list, Renewals charts, street addresses removed
 
