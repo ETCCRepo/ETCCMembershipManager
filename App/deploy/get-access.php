@@ -72,12 +72,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// The five website permissions, as radio buttons (custom permissions added in Admin sign in nowhere, so they are not offered).
-// A previous choice (or ?permission=key in the address) stays selected.
+// The six website permissions, as radio buttons (custom permissions added in Admin sign in nowhere, so they are not offered),
+// sorted alphabetically by label. A previous choice (or ?permission=key in the address) stays selected.
 $chosen = (string)($_POST['permission'] ?? $_GET['permission'] ?? '');
+$builtinKeys = ['website_login', 'carshow', 'comms', 'sam', 'vettefest', 'all_sites'];
+usort($builtinKeys, function ($a, $b) use ($permissions) { return strcasecmp($permissions[$a] ?? $a, $permissions[$b] ?? $b); });
 $radios = '';
 $i = 0;
-foreach (['website_login', 'carshow', 'sam', 'vettefest', 'all_sites'] as $key) {
+foreach ($builtinKeys as $key) {
     if (!isset($permissions[$key])) continue;
     $i++;
     $radios .= '<label style="display:flex;align-items:center;gap:8px;font-weight:400;margin:6px 0;cursor:pointer">' .

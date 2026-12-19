@@ -396,18 +396,19 @@ function membership_login_success($via = 'password') {
 // anything a browser or ClubExpress page sends; it is only ever a deliberate, visible, revocable admin action
 // here. Each permission's approved members are tracked by MEMBER NUMBER (not email), so approval survives a
 // member's email changing on a later ClubExpress import -- the email is always looked up live from the roster.
-// The four site permissions are built in (they can be renamed, not deleted); any others are added from Developer -> Permissions
+// The five site permissions are built in (they can be renamed, not deleted); any others are added from Developer -> Permissions
 // and stored in data/permission-defs.json as [{key, label}].
-// Four built-in permissions, one per club website. A personal link made under a permission signs the member in to THAT
+// Five built-in permissions, one per club website. A personal link made under a permission signs the member in to THAT
 // website only (website_login = this Membership Manager; the key is unchanged from when it was called "Website Login").
 const MEMBERSHIP_BUILTIN_PERMISSIONS = ['website_login' => 'Membership Manager Website', 'carshow' => 'Car Show Manager Website',
+    'comms' => 'Communications Manager Website',
     'sam' => 'Silent Auction Manager (SAM) Website', 'vettefest' => 'Vette Fest Manager Website', 'all_sites' => 'All Websites Website'];
-// 'all_sites' is the fifth: one link that works for all four websites (see membership_access_check).
-const MEMBERSHIP_ALL_SITE_KEYS = ['website_login', 'carshow', 'sam', 'vettefest'];
+// 'all_sites' is the sixth: one link that works for all five websites (see membership_access_check).
+const MEMBERSHIP_ALL_SITE_KEYS = ['website_login', 'carshow', 'comms', 'sam', 'vettefest'];
 
 // Where each permission's link opens. The other sites verify the link with sso-verify.php and give a READ-ONLY session.
-const MEMBERSHIP_PERMISSION_SITES = ['carshow' => 'https://etccapps.com/apps/carshow/', 'sam' => 'https://etccapps.com/apps/sam/',
-    'vettefest' => 'https://etccapps.com/apps/vettefest/'];
+const MEMBERSHIP_PERMISSION_SITES = ['carshow' => 'https://etccapps.com/apps/carshow/', 'comms' => 'https://etccapps.com/apps/communicationsmanager/',
+    'sam' => 'https://etccapps.com/apps/sam/', 'vettefest' => 'https://etccapps.com/apps/vettefest/'];
 
 // The address a member's personal link starts from (this site for Membership Manager and for any custom permission).
 // Every address a link made under $key opens, as [label => address]: one for a single site, all four for All Websites.
@@ -788,7 +789,7 @@ function membership_access_check($token, $site = 'website_login') {
         foreach ($rows as &$r) {
             if (!empty($r['revoked']) || !hash_equals($r['hash'], $want)) continue;
             $own = ($r['permission'] ?? null);
-            // A link works only for its own website; an All Websites link works for each of the four.
+            // A link works only for its own website; an All Websites link works for each of the five.
             if ($own === 'all_sites' ? !in_array($site, MEMBERSHIP_ALL_SITE_KEYS, true) : (($own === null || $own === '') ? $site !== 'website_login' : $own !== $site)) continue;
             $r['lastUsedAt'] = gmdate('c');
             $r['useCount'] = (int)($r['useCount'] ?? 0) + 1;
