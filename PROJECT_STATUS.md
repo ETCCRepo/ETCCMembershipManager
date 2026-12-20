@@ -1,10 +1,10 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-16 (eleventh session) — Role accounts left out everywhere unless asked for; one Reeder Rewards card per household; list count and Export follow column filters; Membership card help note. Checkpointed (live v2026.12.16.17.58, checkpoint `04528b6`).
+**Last updated:** 2026-12-20 (twelfth session) — Communications Manager Website added as a sixth built-in permission (alphabetically sorted Request Access list); role accounts now show up in the Access Control approval search. Checkpointed (live v2026.12.20.08.06, checkpoint `99fa5a0`).
 
 ## What this is
 
-Membership dashboard + reports for the East Tennessee Corvette Club. Live location (once deployed): https://etccapps.com/apps/membershipmanager/. GitHub: https://github.com/ETCCRepo/MembershipManager (`main`). Modeled on CarShow/VetteFest (PHP + one-file JS bundle, FTP to Hostinger). Full operating docs, metric definitions and historical limits: `App/deploy/README.md`. Rules: `CLAUDE.md`.
+Membership dashboard + reports for the East Tennessee Corvette Club. Live location (once deployed): https://etccapps.com/apps/membershipmanager/. GitHub: https://github.com/ETCCRepo/ETCCMembershipManager (`main`, renamed from `MembershipManager` 2026-12-19 — the old URL auto-redirects). Modeled on CarShow/VetteFest (PHP + one-file JS bundle, FTP to Hostinger). Full operating docs, metric definitions and historical limits: `App/deploy/README.md`. Rules: `CLAUDE.md`.
 
 - **Browser** (`App/src/`): `csvimport.js` (CSV parse, column mapping, validation, matching, diff, export-safe CSV), `reports.js` (all metrics, periods, snapshots), `charts.js` (SVG bar/line/donut), `logic.js` (directory search/sort helpers), `app.js` (UI), `styles.css`. `node build.js` → `ETCCMembership.html` (gitignored; bumps `version.json` unless `MEMBERSHIP_NO_BUMP=1`).
 - **Server** (`App/deploy/`, PHP): `index.php` (login gate + injects roster/import log/snapshots + CSRF token), `members-import.php` (JSON import API + rejected-rows CSV), `lib.php`, `logout.php`, `_login.html`, `.htaccess`, `ftp-deploy.sh`.
@@ -22,6 +22,14 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-20 (twelfth session) — Communications Manager permission, role accounts in approval search, repo rename
+
+- **Repo renamed on GitHub** (owner-side, outside this session) from `ETCCRepo/MembershipManager` to `ETCCRepo/ETCCMembershipManager`; local `origin` remote updated to match (`git remote set-url`). Old URL still auto-redirects.
+- **Communications Manager Website permission added** — sixth built-in permission alongside Membership Manager, Car Show, SAM, Vette Fest and All Websites. `MEMBERSHIP_BUILTIN_PERMISSIONS`, `MEMBERSHIP_ALL_SITE_KEYS` and `MEMBERSHIP_PERMISSION_SITES` in `lib.php` all gained a `'comms' => ...` entry (site URL `https://etccapps.com/apps/communicationsmanager/`, confirmed from that project's own `PROJECT_STATUS.md`). The public Request Access radio list (`get-access.php`) is now sorted alphabetically by label via `usort`/`strcasecmp` instead of a fixed order. No change needed in `membership_access_check`/`sso-verify.php` — both already key off `MEMBERSHIP_ALL_SITE_KEYS`/`MEMBERSHIP_PERMISSION_SITES` generically, so a `comms` link is scoped to that one site exactly like the others.
+- **Role accounts now searchable in Access Control approval** — the roster search under each permission (Admin → Access Control → "Search the roster by name or member #…") used `people()`, which excludes Role/officer accounts everywhere else in the app; an officer account can itself need a personal access link (e.g. a Communications Officer), so that one search now filters `state.members` directly instead (`app.js`, ~line 2484). Nothing else that uses `people()` was touched — roles are still left out of all stats/pages by default.
+
+Verified: `npm test` 95 passed; `php -l` on `lib.php`/`get-access.php`. Not click-tested live (no screenshot confirmation after deploy); reasoned from code + existing test coverage.
 
 ### 2026-12-16 (eleventh session) — Role accounts, one Reeder card per household, filtered list window
 
