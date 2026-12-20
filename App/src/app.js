@@ -2481,7 +2481,9 @@
         var q = search.value.trim().toLowerCase();
         results.innerHTML = "";
         if (!q) return;
-        var matches = people().filter(function (m) {
+        // Role accounts (officer positions) ARE offered here, unlike everywhere else in this app: an officer
+        // role may itself need a personal access link (e.g. a Communications Officer account).
+        var matches = (state.members || []).filter(function (m) {
           return !approvedByNumber[m.memberNumber] && (
             (L.fullName(m) || "").toLowerCase().indexOf(q) !== -1 || String(m.memberNumber || "").toLowerCase().indexOf(q) !== -1
           );
