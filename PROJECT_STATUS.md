@@ -1,6 +1,6 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-20 (twelfth session) — Communications Manager Website added as a sixth built-in permission (alphabetically sorted Request Access list); role accounts now show up in the Access Control approval search. Checkpointed (live v2026.12.20.08.06, checkpoint `99fa5a0`).
+**Last updated:** 2026-12-21 (twelfth session) — Banner now reads "Club Express Data Synchronized on" and shows the last successful check. Checkpointed (live v2026.12.21.14.27, checkpoint `e7db24e`).
 
 ## What this is
 
@@ -22,6 +22,14 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-21 (twelfth session) — Banner shows the last ClubExpress sync
+
+- Owner saw "Data updated on 12/18" on 12/21. Cause: not a fault; the daily import ran 12/19-12/21 with no changes, and the banner showed only the last change.
+- `dataBanner()` in `app.js`: label "Club Express Data Synchronized on"; date = later of `state.sync.lastSuccessAt` and `importedAt`. A failed check does not move it.
+- Seen in the import PC's log, not acted on: the not-logged-in report failed 2026-12-21 with a ClubExpress HTTP 500 (worked 12/19, 12/20); the dashboard email failed 2026-12-18 with HTTP 307 and sent normally on 12/21.
+
+Verified: `npm test` 95 passed; upload size matches. **Not verified:** banner not viewed on the live site.
 
 ### 2026-12-20 (twelfth session) — Communications Manager permission, role accounts in approval search, repo rename
 
