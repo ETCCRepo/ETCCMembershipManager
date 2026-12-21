@@ -540,7 +540,10 @@
   // the roster), the file it came from, and when the daily import last checked for a newer one.
   function dataBanner() {
     if (!state.importedAt || state.tab === "developer") return null;
-    var kids = [el("span", { class: "db-label", text: "Data updated on" }), el("strong", { class: "db-date", text: fmtDateTime(state.importedAt) })];
+    // The last successful ClubExpress check counts even when it found no changes (importedAt only moves on a change;
+    // a later manual upload still wins).
+    var checked = state.sync && state.sync.lastSuccessAt, at = checked && Date.parse(checked) > Date.parse(state.importedAt) ? checked : state.importedAt;
+    var kids = [el("span", { class: "db-label", text: "Club Express Data Synchronized on" }), el("strong", { class: "db-date", text: fmtDateTime(at) })];
     return el("div", { class: "data-banner", role: "status" }, kids);
   }
 
