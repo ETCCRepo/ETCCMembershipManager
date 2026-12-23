@@ -421,3 +421,6 @@ table.grid td.frozen:nth-child(3), table.grid th.frozen:nth-child(3) { box-shado
   body.print-list table.grid th, body.print-list table.grid td { position: static !important; padding: 2px 3px; white-space: normal; box-shadow: none; overflow-wrap: anywhere; }
   body.print-list table.grid .help-icon { display: none; }
 }
+/* Email log: as wide as the page, with wrapping columns, so View is on screen without sideways scrolling. */
+.dev-view .panel.email-log-panel { max-width: 100%; }
+.dev-view .panel.email-log-panel table.grid.runs td.actions-cell { white-space: nowrap; width: 1%; }

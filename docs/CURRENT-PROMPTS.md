@@ -4,3 +4,4 @@
 - 2026-12-21: Owner asked why the dashboard says "Data updated on 12/18". Diagnosed only: daily import ran 12/19-12/21 with no changes; offered to add "last checked" to the banner. No code changed.
 - 2026-12-21: Rename banner to "Club Express Data Synchronized on" and show the last successful check, even with no changes. Build and deploy.
 - 2026-12-21: /ETCCMMAll checkpoint and wrap-up done (live v2026.12.21.14.27).
+- 2026-12-22: Widen the Admin Email log so View is on screen, no horizontal scroll. Build and deploy.

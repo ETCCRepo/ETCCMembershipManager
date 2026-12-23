@@ -2938,7 +2938,7 @@
     // Email log: every email the website sent (or failed to send), newest first. View opens the full message; Delete
     // removes just that entry. Secret links inside a message are hidden in the stored copy.
     var elog = state.dev.emailLog || [];
-    var elBox = el("div", { class: "panel pw-form wide xwide" }, [el("h3", { text: "Email log" }),
+    var elBox = el("div", { class: "panel pw-form wide xwide email-log-panel" }, [el("h3", { text: "Email log" }),
       el("div", { class: "hint", text: "Every email the website sends, newest first (the last 500 are kept). Sign-in and password-reset links inside a message are shown as [hidden]." })]);
     function showEmail(entry) {
       var old = document.getElementById("emailLogModal");
@@ -2965,7 +2965,7 @@
       document.body.appendChild(overlay);
     }
     if (!elog.length) elBox.appendChild(el("div", { class: "hint", text: "No emails have been sent yet." }));
-    else elBox.appendChild(el("div", { class: "tablewrap" }, [tkEnhanceTable(el("table", { class: "grid static" }, [
+    else elBox.appendChild(el("div", { class: "tablewrap" }, [tkEnhanceTable(runsTable(el("table", { class: "grid static" }, [
       el("thead", {}, [el("tr", {}, ["Date", "To", "Cc", "Bcc", "Subject", "Status", ""].map(function (h) { return el("th", { text: h }); }))]),
       el("tbody", {}, elog.map(function (r) {
         var view = el("button", { class: "btn", type: "button" }, ["View"]);
@@ -2988,7 +2988,7 @@
         return el("tr", {}, [fmtDateTime(r.at), r.to, r.cc, r.bcc, r.subject, r.ok ? "Sent" : "Failed"].map(function (c) { return el("td", { text: String(c == null ? "" : c) }); })
           .concat([el("td", { class: "actions-cell" }, [view, " ", del])]));
       }))
-    ]), "email-log")]));
+    ])), "email-log")]));
     adminSec.emaillog = makeCollapsible(elBox, "dev:emaillog");
 
     // Send member emails: moved here from its own tab -- sending is Admin-only, so it lives with the rest
