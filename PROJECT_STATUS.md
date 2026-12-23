@@ -1,6 +1,6 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-21 (twelfth session) — Banner now reads "Club Express Data Synchronized on" and shows the last successful check. Checkpointed (live v2026.12.21.14.27, checkpoint `e7db24e`).
+**Last updated:** 2026-12-22 (thirteenth session) — Admin Email log fits the page without sideways scrolling. Checkpointed (live v2026.12.22.20.09, checkpoint `e216217`).
 
 ## What this is
 
@@ -22,6 +22,13 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-22 (thirteenth session) — Email log width
+
+- Owner could not see the View button (off screen). The log panel (`email-log-panel` class, `styles.css`) now uses the full page width and its table goes through `runsTable()` so columns wrap.
+- Where the waiver request is sent from (asked by owner): menu -> Admin -> Email -> "Send member emails".
+
+Verified: `npm test` 95 passed; upload size matches. **Not verified:** layout not viewed on the live site.
 
 ### 2026-12-21 (twelfth session) — Banner shows the last ClubExpress sync
 
