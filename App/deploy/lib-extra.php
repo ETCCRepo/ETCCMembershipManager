@@ -139,3 +139,11 @@ function membership_reeder_capture_streets($rawMembers) {
         });
     } catch (Throwable $e) { /* an address problem must never stop an import */ }
 }
+
+// Made-up opt-in / opt-out entries for the "Send test to me" email when nothing is waiting (same layout as the real lines).
+function membership_reeder_sample_lists() {
+    $now = gmdate('c');
+    $in = [membership_reeder_line('Jane Sample', '0001', 'opted in', $now, ['city' => 'Knoxville', 'state' => 'TN', 'zip' => '37902', 'street' => '123 Example Street', 'email' => 'jane.sample@example.com', 'phone' => '865-555-0101'])];
+    $out = [membership_reeder_line('John Sample', '0002', 'opted out', $now, ['city' => 'Maryville', 'state' => 'TN', 'zip' => '37801', 'street' => '45 Sample Road', 'email' => 'john.sample@example.com', 'phone' => '865-555-0102'])];
+    return [$in, $out];
+}
