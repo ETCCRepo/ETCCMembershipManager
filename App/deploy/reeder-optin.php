@@ -16,6 +16,13 @@ $title = 'Reeder Rewards';
 $sub = 'Reeder Chevrolet and the East Tennessee Corvette Club';
 $input = 'style="width:100%;padding:9px 10px;border:1px solid #e3e6ea;border-radius:7px;font-size:14px;font-family:inherit"';
 
+// Shown above the buttons on the form steps, and under the message on the others: where to read about the program (only when the admin has uploaded a flyer) and when changes take effect.
+$flyer = membership_reeder_flyer_info();
+$reederFooter = '<!--footer--><div style="margin-top:16px;padding:10px 12px;border:1px solid #e3e6ea;border-radius:8px;background:#f6f7f9;font-size:13px;color:#333;line-height:1.5"><b>By opting in, you approve ETCC sending the following to Reeder Chevrolet:</b><ol style="margin:6px 0 0 20px;padding:0"><li>Name</li><li>Address</li><li>Email</li><li>Phone</li><li>ETCC member number</li></ol></div>' .
+    '<div style="margin:12px 0 16px;font-size:13px;color:#555;text-align:center;line-height:1.6">' .
+    ($flyer ? '<div><b>Program details:</b> <a href="reeder-flyer.php" target="_blank" rel="noopener">View the Reeder Rewards flyer</a></div>' : '') .
+    '<div>Changes are effective at the beginning of the next month.</div></div>';
+
 function reeder_optin_key() {
     $file = membership_data_dir() . '/reeder-optin-key.json';
     $d = membership_read_json($file, []);
@@ -115,7 +122,7 @@ if ($token !== '') {
             : '<form method="post"><input type="hidden" name="t" value="' . $h($token) . '">' . $who .
             '<p style="text-align:center">Confirm that you want to <b>' . ($parsed[0] === 'in' ? 'opt in to' : 'opt out of') . '</b> the Reeder Rewards.</p>' .
             ($parsed[0] === 'in' ? '<p style="text-align:center;font-size:13px">Only one card is issued per household.</p>' : '') .
-            '<button type="submit" class="btn">Confirm</button></form>';
+            $reederFooter . '<button type="submit" class="btn">Confirm</button></form>';
     }
 } else {
     $errors = [];
@@ -175,17 +182,12 @@ if ($token !== '') {
             ($linkMember
                 ? reeder_optin_card($linkMember, $h) . '<input type="hidden" name="member" value="' . $h($reqMember) . '"><input type="hidden" name="k" value="' . $h($linkKey) . '">'
                 : '<div class="form-row"><label for="f-email">Your club email address</label><input type="email" id="f-email" name="email" required ' . $input . '></div>') .
-            $actionButtons .
+            $reederFooter . $actionButtons .
             '<input type="hidden" name="ret" value="' . $h($ret) . '">' .
             '<a href="' . $h($ret) . '" style="display:block;text-align:center;margin-top:10px;padding:10px;border:1px solid #e3e6ea;border-radius:8px;color:#1a1a1a;text-decoration:none;font-weight:600;font-size:15px">Cancel</a></form>';
     }
 }
-// Under every step: where to read about the program (only when the admin has uploaded a flyer) and when changes take effect.
-$flyer = membership_reeder_flyer_info();
-$html .= '<div style="margin-top:16px;padding:10px 12px;border:1px solid #e3e6ea;border-radius:8px;background:#f6f7f9;font-size:13px;color:#333;line-height:1.5"><b>By opting in, you approve the ETCC sending the following to Reeder Chevrolet:</b><ol style="margin:6px 0 0 20px;padding:0"><li>Name</li><li>Address</li><li>Email</li><li>Phone</li><li>ETCC member number</li></ol></div>' .
-    '<div style="margin-top:12px;font-size:13px;color:#555;text-align:center;line-height:1.6">' .
-    ($flyer ? '<div><b>Program details:</b> <a href="reeder-flyer.php" target="_blank" rel="noopener">View the Reeder Rewards flyer</a></div>' : '') .
-    '<div>Changes are effective at the beginning of the next month.</div></div>';
+if (strpos($html, '<!--footer-->') === false) $html .= $reederFooter;
 membership_reset_page($title, $sub, $html, [
     'back' => false,
     'logoHtml' => '<div style="display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;margin-bottom:14px">' .
