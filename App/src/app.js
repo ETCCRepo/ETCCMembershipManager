@@ -2608,6 +2608,31 @@
           } });
       }).catch(function () { rwSend.disabled = false; rwSay("errors", "Could not reach the server."); });
     });
+    // Flyer shown to members from the opt-in page as "Program details".
+    var fl = rw.flyer, flFile = el("input", { type: "file", accept: ".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg", "aria-label": "Reeder Rewards flyer" });
+    var flUp = el("button", { class: "btn", type: "button" }, [fl ? "Replace flyer" : "Upload flyer"]);
+    flUp.addEventListener("click", function () {
+      var f = flFile.files && flFile.files[0];
+      if (!f) { rwSay("errors", "Choose a flyer file first (PDF, PNG or JPG)."); return; }
+      if (f.size > 8 * 1024 * 1024) { rwSay("errors", "That file is too large (max 8 MB)."); return; }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var b64 = String(reader.result || "").split(",")[1] || "";
+        rwCall("reeder_flyer_upload", { filename: f.name, data: b64 }, flUp, "Flyer saved. The opt-in page now links to it.");
+      };
+      reader.onerror = function () { rwSay("errors", "Could not read that file."); };
+      reader.readAsDataURL(f);
+    });
+    var flBits = [flFile, " ", flUp];
+    if (fl) {
+      var flView = el("a", { href: "reeder-flyer.php", target: "_blank", rel: "noopener", class: "btn", style: "text-decoration:none" }, ["View flyer"]);
+      var flDel = el("button", { class: "btn", type: "button" }, ["Remove flyer"]);
+      flDel.addEventListener("click", function () { if (window.confirm("Remove the flyer from the opt-in page?")) rwCall("reeder_flyer_clear", {}, flDel, "Flyer removed from the opt-in page."); });
+      flBits.push(" ", flView, " ", flDel);
+    }
+    rwBox.appendChild(el("h4", { text: "Reeder Rewards flyer" }));
+    rwBox.appendChild(el("div", { class: "hint", text: fl ? "Current flyer: " + fl.filename + " (uploaded " + fmtDateTime(fl.at) + "). It is linked from the opt-in page as \"Program details\"." : "No flyer uploaded yet. Once uploaded, the opt-in page shows a \"Program details\" link to it. PDF, PNG or JPG, up to 8 MB." }));
+    rwBox.appendChild(el("div", { class: "toolbar" }, flBits));
     rwBox.appendChild(el("h4", { text: "Email to Reeder Chevrolet" }));
     rwBox.appendChild(el("label", { class: "ctl stack" }, ["Send to", rwTo]));
     rwBox.appendChild(el("label", { class: "ctl stack" }, ["CC", rwCc]));

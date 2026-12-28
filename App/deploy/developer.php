@@ -44,7 +44,7 @@ function dev_status() {
     $out['membmail'] = membership_dashmail_public('membership');
     $out['waivers'] = membership_waiver_public();
     $out['jobNotify'] = membership_job_notify_read();
-    $out['reeder'] = ['members' => membership_reeder_list(), 'runHistory' => membership_reeder_history_list(), 'cronCommand' => '/usr/bin/php ' . __DIR__ . '/reeder-cron.php', 'queuedRemovals' => array_map(function ($r) { return $r['name'] ?: ('Member #' . $r['memberNumber']); }, membership_reeder_removed_rows()), 'settings' => membership_reeder_settings(), 'fields' => MEMBERSHIP_REEDER_FIELDS];
+    $out['reeder'] = ['members' => membership_reeder_list(), 'runHistory' => membership_reeder_history_list(), 'cronCommand' => '/usr/bin/php ' . __DIR__ . '/reeder-cron.php', 'queuedRemovals' => array_map(function ($r) { return $r['name'] ?: ('Member #' . $r['memberNumber']); }, membership_reeder_removed_rows()), 'settings' => membership_reeder_settings(), 'flyer' => membership_reeder_flyer_info(), 'fields' => MEMBERSHIP_REEDER_FIELDS];
     $members = membership_read_json(membership_members_file(), []);
     $snapDir = membership_data_dir('snapshots');
     $out['system'] = [
@@ -230,6 +230,19 @@ if ($action === 'reeder_send_email') {
     if (!is_int($r)) dev_out(422, ['ok' => false, 'error' => (string)$r]);
     $toReeder = $mark !== null ? $mark : ($savedTo !== '' && strcasecmp($to, $savedTo) === 0);
     dev_out(200, array_merge(dev_status(), ['message' => 'Email sent to ' . $to . ($r ? ' with ' . $r . ' member' . ($r === 1 ? '' : 's') : ' (no changes were waiting)') . '. ' . ($toReeder ? 'Members in it are marked as reported to Reeder.' : 'No member was marked as reported to Reeder.')]));
+}
+
+if ($action === 'reeder_flyer_upload') {
+    $bytes = base64_decode((string)($body['data'] ?? ''), true);
+    if ($bytes === false) dev_out(422, ['ok' => false, 'error' => 'Could not decode the uploaded file.']);
+    $err = membership_reeder_flyer_save((string)($body['filename'] ?? ''), $bytes);
+    if ($err !== '') dev_out(422, ['ok' => false, 'error' => $err]);
+    dev_out(200, array_merge(dev_status(), ['message' => 'Flyer saved. The opt-in page now links to it.']));
+}
+
+if ($action === 'reeder_flyer_clear') {
+    membership_reeder_flyer_clear();
+    dev_out(200, array_merge(dev_status(), ['message' => 'Flyer removed from the opt-in page.']));
 }
 
 if ($action === 'reeder_preview') {

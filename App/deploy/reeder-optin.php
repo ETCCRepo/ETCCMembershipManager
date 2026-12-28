@@ -180,6 +180,11 @@ if ($token !== '') {
             '<a href="' . $h($ret) . '" style="display:block;text-align:center;margin-top:10px;padding:10px;border:1px solid #e3e6ea;border-radius:8px;color:#1a1a1a;text-decoration:none;font-weight:600;font-size:15px">Cancel</a></form>';
     }
 }
+// Under every step: where to read about the program (only when the admin has uploaded a flyer) and when changes take effect.
+$flyer = membership_reeder_flyer_info();
+$html .= '<div style="margin-top:16px;font-size:13px;color:#555;text-align:center;line-height:1.6">' .
+    ($flyer ? '<div><b>Program details:</b> <a href="reeder-flyer.php" target="_blank" rel="noopener">View the Reeder Rewards flyer</a></div>' : '') .
+    '<div>Changes are effective at the beginning of the next month.</div></div>';
 membership_reset_page($title, $sub, $html, [
     'back' => false,
     'logoHtml' => '<div style="display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;margin-bottom:14px">' .

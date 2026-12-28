@@ -139,3 +139,25 @@ function membership_reeder_capture_streets($rawMembers) {
         });
     } catch (Throwable $e) { /* an address problem must never stop an import */ }
 }
+
+// ---- Reeder Rewards flyer: one PDF or image the admin uploads; shown to members from the opt-in page (reeder-flyer.php).
+function membership_reeder_flyer_meta_file() { return membership_data_dir() . '/reeder-flyer.json'; }
+function membership_reeder_flyer_file() { return membership_data_dir() . '/reeder-flyer.bin'; }
+function membership_reeder_flyer_info() {
+    $m = membership_read_json(membership_reeder_flyer_meta_file(), []);
+    if (!is_array($m) || empty($m['mime']) || !is_file(membership_reeder_flyer_file())) return null;
+    return ['filename' => (string)($m['filename'] ?? 'flyer'), 'mime' => (string)$m['mime'], 'size' => (int)($m['size'] ?? 0), 'at' => (string)($m['at'] ?? '')];
+}
+// The type comes from the file's own first bytes, never from the name or the browser's claim. Returns an error text or ''.
+function membership_reeder_flyer_save($filename, $bytes) {
+    if ($bytes === '' || strlen($bytes) > 8 * 1024 * 1024) return 'The flyer must be a file of up to 8 MB.';
+    if (strncmp($bytes, '%PDF-', 5) === 0) { $mime = 'application/pdf'; $ext = 'pdf'; }
+    elseif (strncmp($bytes, "\x89PNG\r\n\x1a\n", 8) === 0) { $mime = 'image/png'; $ext = 'png'; }
+    elseif (strncmp($bytes, "\xFF\xD8\xFF", 3) === 0) { $mime = 'image/jpeg'; $ext = 'jpg'; }
+    else return 'The flyer must be a PDF, PNG or JPG file.';
+    $name = preg_replace('/[^A-Za-z0-9._ -]/', '', basename((string)$filename)); if ($name === '') $name = 'Reeder-Rewards-flyer.' . $ext;
+    if (file_put_contents(membership_reeder_flyer_file(), $bytes, LOCK_EX) === false) return 'Could not save the flyer.';
+    membership_write_json(membership_reeder_flyer_meta_file(), ['filename' => $name, 'mime' => $mime, 'size' => strlen($bytes), 'at' => gmdate('c')]);
+    return '';
+}
+function membership_reeder_flyer_clear() { @unlink(membership_reeder_flyer_file()); @unlink(membership_reeder_flyer_meta_file()); return true; }
