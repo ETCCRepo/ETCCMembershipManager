@@ -46,7 +46,8 @@
   // credentials or sensitive personal data this app has no need for.
   var EXCLUDED_COLUMNS = ["login_name", "date_of_birth", "spouse_birthday", "anniversary", "gender", "pronoun_name"];
 
-  // Street addresses are deliberately not kept (the owner had them removed): any address or street column is dropped.
+  // Street addresses are deliberately not kept in the roster (the owner had them removed): any address or street column is dropped.
+  // Exception (owner, 2026-12-28): the server keeps the street only for members enrolled in Reeder Rewards (see mailingLines).
   function isStreetColumn(h) { return !/e_?mail/.test(h) && /address|street/.test(h); }
 
   var MAX_ROWS = 20000;
@@ -164,10 +165,11 @@
     var nowYear = (opts.now || new Date()).getFullYear();
     var header = rows[0] || [];
     var members = [], rejected = [], seen = {}, warnings = [];
-    var excluded = {};
+    var excluded = {}, addrCols = [];
     header.forEach(function (h, i) {
       var key = String(h).replace(/^\uFEFF/, "").trim().toLowerCase().replace(/[\s\-]+/g, "_");
       if (EXCLUDED_COLUMNS.indexOf(key) !== -1 || isStreetColumn(key)) excluded[i] = true;
+      if (/^address_?[12]?$/.test(key)) addrCols.push(i);
     });
     if (rows.length - 1 > MAX_ROWS) {
       return { members: [], rejected: [], warnings: ["The file has more than " + MAX_ROWS + " rows; that is not a membership export."], fatal: true };
@@ -197,6 +199,10 @@
         var v = clean(cols[i]);
         if (v !== "") m.fields[hn] = v;
       });
+      // The street address is NOT part of the stored roster. It rides along on the record as mailingLines only so the server
+      // can keep it for members enrolled in Reeder Rewards (the email to Reeder needs it); the server drops it for everyone else.
+      var street = addrCols.map(function (i) { return clean(cols[i]); }).filter(Boolean).join(", ");
+      if (street) m.mailingLines = street;
       // Identity. ClubExpress member_number is the stable id; spouses in a
       // couple have their own number, and primary_member_number groups the
       // household. A repeated member_number can occur (seen in real exports),

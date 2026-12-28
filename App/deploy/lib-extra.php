@@ -107,3 +107,35 @@ function membership_waiver_roster() {
     }
     return array_slice($out, 0, 2000);
 }
+
+// ---- Reeder Rewards mailing addresses (owner decision 2026-12-28). The roster never holds street addresses, but the email to
+// Reeder needs a mailing address, so the import keeps the street ONLY for members enrolled in Reeder Rewards, in its own
+// server-only file (data/reeder-addresses.json, never sent to the browser). Other members' streets are discarded.
+function membership_reeder_addresses_file() { return membership_data_dir() . '/reeder-addresses.json'; }
+
+function membership_reeder_street($memberNumber) {
+    $a = membership_read_json(membership_reeder_addresses_file(), []);
+    return is_array($a) ? (string)($a[(string)$memberNumber] ?? '') : '';
+}
+
+// Called with the raw members of an import: refreshes the street of every enrolled member found in it.
+function membership_reeder_capture_streets($rawMembers) {
+    try {
+        $enrolled = [];
+        foreach (membership_reeder_rows() as $r) $enrolled[(string)($r['memberNumber'] ?? '')] = true;
+        if (!$enrolled || !is_array($rawMembers)) return;
+        $file = membership_reeder_addresses_file();
+        membership_with_lock($file, function () use ($file, $enrolled, $rawMembers) {
+            $a = membership_read_json($file, []);
+            if (!is_array($a)) $a = [];
+            foreach ($rawMembers as $m) {
+                $n = is_array($m) ? (string)($m['memberNumber'] ?? '') : '';
+                if ($n === '' || !isset($enrolled[$n])) continue;
+                $street = membership_clean_str($m['mailingLines'] ?? '');
+                if ($street !== '') $a[$n] = $street;
+            }
+            foreach (array_keys($a) as $n) { if (!isset($enrolled[(string)$n])) unset($a[$n]); } // no longer enrolled: forget it
+            return membership_write_json($file, $a);
+        });
+    } catch (Throwable $e) { /* an address problem must never stop an import */ }
+}

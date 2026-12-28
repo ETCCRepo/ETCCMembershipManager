@@ -596,6 +596,13 @@ test("a failed run keeps the count of what was saved and never passes on names",
   eq(/Python was not found/.test(W.parseWaiverRun({ error: { code: "ENOENT" } }).message), true);
   eq(/app password file/.test(W.parseWaiverRun({ status: 1, stderr: "Missing the membership mailbox app password file (gmail-membership-app-password.local).\n" }).message), true);
 });
+test("the street address is never stored in the roster fields, only carried as mailingLines for Reeder members", function () {
+  var h = ["last_name", "first_name", "member_number", "address1", "address2", "city"];
+  var m = I.buildMembers([h, ["A", "B", "7", "12 Oak St", "Apt 3", "Knoxville"], ["C", "D", "8", "", "", "Maryville"]], I.suggestMapping(h).mapping, { now: NOW }).members;
+  eq(m[0].mailingLines, "12 Oak St, Apt 3");
+  eq(Object.keys(m[0].fields).some(function (k) { return /address|street/i.test(k); }), false);
+  eq(m[1].mailingLines, undefined);
+});
 test("the waiver job counts forms on file, profiles added and forms waiting, even when all are zero", function () {
   eq(W.manifestCounts({ files: {} }), { forms: 0, profiles: 0, waiting: 0 });
   eq(W.manifestCounts({ files: { a: { upload: [{ verified: true }, { verified: true }] }, b: { upload: [{ verified: false }] }, c: { upload: null } } }), { forms: 3, profiles: 2, waiting: 2 });

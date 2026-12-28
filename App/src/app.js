@@ -2564,17 +2564,10 @@
     rwBox.appendChild(el("label", { class: "ctl stack" }, ["BCC", rwBcc]));
     rwBox.appendChild(el("label", { class: "ctl stack" }, ["Subject", rwSubject]));
     rwBox.appendChild(el("label", { class: "ctl stack" }, ["Message template", rwBody]));
+    rwBox.appendChild(el("div", { class: "toolbar" }, [rwSave, el("span", { class: "hint", text: "Saves the address, CC, BCC, subject and message above (not the schedule)." })]));
     var rwSched = el("button", { class: "btn primary", type: "button" }, ["Save schedule"]);
-    rwSched.addEventListener("click", function () {
-      // Saves the email settings above (to, CC, BCC, subject, message) too, so nothing typed on this card is lost.
-      rwSched.disabled = true; rwSay("hint", "Working…");
-      devApi("reeder_settings_save", { toEmail: rwTo.value, ccEmail: rwCc.value, bccEmail: rwBcc.value, subject: rwSubject.value, body: rwBody.value }).then(function (j) {
-        rwSched.disabled = false;
-        if (j && j.ok) rwCall("reeder_schedule_save", { scheduleDay: Number(rwDay.value) || 0 }, rwSched, "Email settings and schedule saved.");
-        else rwSay("errors", (j && j.error) || "Could not save the email settings, so the schedule was not saved either.");
-      }).catch(function () { rwSched.disabled = false; rwSay("errors", "Could not reach the server. Nothing was changed."); });
-    });
-    rwBox.appendChild(el("label", { class: "ctl stack" }, ["Send to Reeder automatically on day of the month (1-28, blank = off)", el("div", { style: "display:flex;gap:8px;align-items:center" }, [rwDay, rwSched])]));
+    rwSched.addEventListener("click", function () { rwCall("reeder_schedule_save", { scheduleDay: Number(rwDay.value) || 0 }, rwSched, "Schedule saved."); });
+    rwBox.appendChild(el("label", { class: "ctl stack" }, ["Send to Reeder automatically on day of the month (1-28, blank = off; Save schedule saves only the day)", el("div", { style: "display:flex;gap:8px;align-items:center" }, [rwDay, rwSched])]));
     (function () {
       var day = Number(rw.settings.scheduleDay) || 0, note;
       function ord(n) { var v = n % 100; return n + (v >= 11 && v <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th")); }
@@ -2638,7 +2631,7 @@
           .map(function (c) { return el("td", { text: String(c) }); }).concat([el("td", {}, [mailLink]), deleteRunCell("reeder", r)]));
       }))
     ])), "reeder-runs")]));
-    rwBox.appendChild(el("div", { class: "toolbar" }, [rwSave, rwTest, rwSend]));
+    rwBox.appendChild(el("div", { class: "toolbar" }, [rwTest, rwSend]));
     if ((rw.queuedRemovals || []).length) rwBox.appendChild(el("div", { class: "hint", text: "Deleted from the program, waiting to be reported to Reeder in the next email: " + rw.queuedRemovals.join(", ") + "." }));
     rwBox.appendChild(rwMsg);
 

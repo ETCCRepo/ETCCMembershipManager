@@ -1052,6 +1052,7 @@ function membership_import_commit($rawMembers, $rawRejected, $mode, $sourceFile,
     if (!is_array($rawMembers)) return ['status' => 400, 'payload' => ['ok' => false, 'error' => 'Malformed import.']];
     if (count($rawMembers) > MEMBERSHIP_MAX_MEMBERS) return ['status' => 413, 'payload' => ['ok' => false, 'error' => 'Too many rows for a membership export.']];
     $mode = $mode === 'partial' ? 'partial' : 'full';
+    membership_reeder_capture_streets($rawMembers); // streets are kept only for Reeder Rewards members
     $incoming = [];
     $rejected = [];
     $seenKeys = [];
@@ -1439,10 +1440,13 @@ function membership_reeder_pending($r) {
 // One member's entry in the email: name, number, what happened and when, then address / email / phone when known.
 function membership_reeder_line($name, $number, $what, $when, $m) {
     $line = '  - ' . $name . ' (#' . $number . ') - ' . $what . ' ' . membership_report_date($when);
-    $addr = trim(trim((string)($m['city'] ?? '')) . ', ' . trim(trim((string)($m['state'] ?? '')) . ' ' . trim((string)($m['zip'] ?? ''))), ' ,');
-    if ($addr !== '') $line .= "\n      Location: " . $addr;
+    $city = trim(trim((string)($m['city'] ?? '')) . ', ' . trim(trim((string)($m['state'] ?? '')) . ' ' . trim((string)($m['zip'] ?? ''))), ' ,');
+    $street = trim((string)($m['street'] ?? '')) !== '' ? trim((string)$m['street']) : membership_reeder_street($number);
+    $addr = trim($street . ($street !== '' && $city !== '' ? ', ' : '') . $city);
+    if ($addr !== '') $line .= "\n      Mailing address: " . $addr . ($street === '' ? ' (street not on file yet)' : '');
     if (trim((string)($m['email'] ?? '')) !== '') $line .= "\n      Email: " . trim((string)$m['email']);
-    if (trim((string)($m['phone'] ?? '')) !== '') $line .= "\n      Phone: " . trim((string)$m['phone']);
+    $phone = trim((string)($m['phone'] ?? '')) !== '' ? trim((string)$m['phone']) : trim((string)($m['cellPhone'] ?? ''));
+    if ($phone !== '') $line .= "\n      Phone: " . $phone;
     return $line;
 }
 
@@ -1461,7 +1465,7 @@ function membership_reeder_queue_removed($memberNumber) {
     foreach (membership_roster() as $x) { if ((string)($x['memberNumber'] ?? '') === $memberNumber) { $m = $x; break; } }
     $entry = ['memberNumber' => $memberNumber, 'name' => trim(($m['firstName'] ?? '') . ' ' . ($m['lastName'] ?? '')), 'optedOutAt' => gmdate('c'),
         'city' => $m['city'] ?? '', 'state' => $m['state'] ?? '', 'zip' => $m['zip'] ?? '',
-        'email' => $m['email'] ?? '', 'phone' => $m['phone'] ?? ''];
+        'email' => $m['email'] ?? '', 'phone' => ($m['phone'] ?? '') !== '' ? $m['phone'] : ($m['cellPhone'] ?? ''), 'street' => membership_reeder_street($memberNumber)];
     foreach (membership_reeder_rows() as $r) {
         if ((string)$r['memberNumber'] === $memberNumber && !empty($r['optedOutAt'])) $entry['optedOutAt'] = $r['optedOutAt'];
     }

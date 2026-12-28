@@ -7,3 +7,4 @@
 - 2026-12-22: Widen the Admin Email log so View is on screen, no horizontal scroll. Build and deploy.
 - 2026-12-22: /ETCCMMAll checkpoint and wrap-up done (live v2026.12.22.20.09).
 - 2026-12-28: Add CC and BCC email options to the Admin "Email to Reeder Chevrolet" settings (sent with the monthly/manual Reeder email). Build and deploy.
+- 2026-12-28: Reeder card: explicit Save email settings button next to the email fields, Save schedule next to the schedule. Add member name, mailing address, email, phone and member number to the email to Reeder (owner chose: keep street address for Reeder members only, server-only).
