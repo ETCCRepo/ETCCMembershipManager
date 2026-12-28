@@ -44,7 +44,7 @@ function dev_status() {
     $out['membmail'] = membership_dashmail_public('membership');
     $out['waivers'] = membership_waiver_public();
     $out['jobNotify'] = membership_job_notify_read();
-    $out['reeder'] = ['lastEmails' => membership_reeder_last_public(), 'members' => membership_reeder_list(), 'runHistory' => membership_reeder_history_list(), 'cronCommand' => '/usr/bin/php ' . __DIR__ . '/reeder-cron.php', 'queuedRemovals' => array_map(function ($r) { return $r['name'] ?: ('Member #' . $r['memberNumber']); }, membership_reeder_removed_rows()), 'settings' => membership_reeder_settings(), 'fields' => MEMBERSHIP_REEDER_FIELDS];
+    $out['reeder'] = ['members' => membership_reeder_list(), 'runHistory' => membership_reeder_history_list(), 'cronCommand' => '/usr/bin/php ' . __DIR__ . '/reeder-cron.php', 'queuedRemovals' => array_map(function ($r) { return $r['name'] ?: ('Member #' . $r['memberNumber']); }, membership_reeder_removed_rows()), 'settings' => membership_reeder_settings(), 'fields' => MEMBERSHIP_REEDER_FIELDS];
     $members = membership_read_json(membership_members_file(), []);
     $snapDir = membership_data_dir('snapshots');
     $out['system'] = [
@@ -211,7 +211,6 @@ if ($action === 'reeder_test') {
     list($subject, $text) = membership_reeder_digest(membership_reeder_settings());
     $r = membership_send_mail(membership_mail_recipient(), $subject, $text);
     if ($r !== true) dev_out(500, ['ok' => false, 'error' => 'The test email could not be sent.']);
-    membership_reeder_last_save('test', membership_mail_recipient(), '', '', $subject, $text);
     dev_out(200, array_merge(dev_status(), ['message' => 'Test email sent to the admin mailbox (not to Reeder).']));
 }
 
@@ -232,16 +231,25 @@ if ($action === 'reeder_send_email') {
     dev_out(200, array_merge(dev_status(), ['message' => 'Email sent to ' . $to . ($r ? ' with ' . $r . ' member' . ($r === 1 ? '' : 's') : ' (no changes were waiting)') . '. ' . ($toReeder ? 'Members in it are marked as reported to Reeder.' : 'It was not sent to the saved Reeder address, so no member was marked as reported.')]));
 }
 
-if ($action === 'reeder_resend') {
-    // Sends the last test email (to the admin mailbox) or the last email to Reeder again, exactly as it was sent and to the same
-    // recipients. No member is flagged or un-flagged: this only repeats a message.
-    $kind = ($body['kind'] ?? '') === 'test' ? 'test' : 'reeder';
-    $last = membership_reeder_last_get($kind);
-    if (!$last) dev_out(422, ['ok' => false, 'error' => 'There is no earlier ' . ($kind === 'test' ? 'test email' : 'email to Reeder') . ' to resend yet.']);
-    $r = membership_send_mail($last['to'], $last['subject'], $last['body'], $last['cc'], $last['bcc']);
+if ($action === 'reeder_preview') {
+    // The email the Send Email dialog is about to send: subject and full text (same builder as the real send).
+    list($subject, $text) = membership_reeder_digest(membership_reeder_settings());
+    dev_out(200, ['ok' => true, 'subject' => $subject, 'text' => $text]);
+}
+
+if ($action === 'reeder_resend_logged') {
+    // "Resend" on a history row: the logged email's subject and text, sent again to the To / CC / BCC given. Marks no member.
+    $e = membership_email_log_get((string)($body['id'] ?? ''));
+    if (!$e || (string)($e['body'] ?? '') === '') dev_out(404, ['ok' => false, 'error' => 'That email is no longer in the Email log.']);
+    $to = trim((string)($body['to'] ?? '')); $ccIn = trim((string)($body['cc'] ?? '')); $bccIn = trim((string)($body['bcc'] ?? ''));
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) dev_out(422, ['ok' => false, 'error' => 'Enter a valid To address.']);
+    foreach (['Cc' => $ccIn, 'Bcc' => $bccIn] as $lab => $raw) {
+        foreach (preg_split('/[\s,;]+/', $raw, -1, PREG_SPLIT_NO_EMPTY) as $a) { if (!filter_var($a, FILTER_VALIDATE_EMAIL)) dev_out(422, ['ok' => false, 'error' => $lab . ' has an address that is not valid: ' . $a]); }
+    }
+    $r = membership_send_mail($to, (string)$e['subject'], (string)$e['body'], implode(', ', membership_dashmail_recipient_list($ccIn)), implode(', ', membership_dashmail_recipient_list($bccIn)));
     if ($r !== true) dev_out(500, ['ok' => false, 'error' => 'The email could not be sent.']);
-    if ($kind === 'reeder') membership_reeder_history_add('manual', 'sent', 0, 'Last email to Reeder sent again (first sent ' . gmdate('n/j/Y', strtotime($last['at'])) . ')', (string)($GLOBALS['reeder_last_email_id'] ?? ''));
-    dev_out(200, array_merge(dev_status(), ['message' => ($kind === 'test' ? 'The last test email was sent again to the admin mailbox.' : 'The last email to Reeder was sent again to ' . $last['to'] . '.')]));
+    membership_reeder_history_add('manual', 'sent', 0, 'Email sent again to ' . $to, (string)($GLOBALS['reeder_last_email_id'] ?? ''));
+    dev_out(200, array_merge(dev_status(), ['message' => 'The email was sent again to ' . $to . '.']));
 }
 
 if ($action === 'reeder_send') {

@@ -2548,40 +2548,53 @@
     var rwSave = el("button", { class: "btn primary", type: "button" }, ["Save email settings"]);
     rwSave.addEventListener("click", function () { rwCall("reeder_settings_save", { toEmail: rwTo.value, ccEmail: rwCc.value, bccEmail: rwBcc.value, subject: rwSubject.value, body: rwBody.value }, rwSave, "Reeder email settings saved."); });
     function rwPending(r) { return !!r.statusChangedAt && (!r.lastNotifiedAt || new Date(r.statusChangedAt) > new Date(r.lastNotifiedAt)); }
-    var rwSend = el("button", { class: "btn primary", type: "button" }, ["Send Email"]);
-    rwSend.addEventListener("click", function () {
-      var waiting = rw.members.filter(rwPending).length + (rw.queuedRemovals || []).length;
+    // One dialog for "Send Email" and for "Resend" on a history row: the full email (subject and text) is shown, and To, CC and
+    // BCC can be edited before it is sent. opts: { title, to, cc, bcc, subject, text, noteFor(toValue), action, extra }.
+    function reederEmailDialog(opts) {
       function close() { var o = document.getElementById("reederSendModal"); if (o) o.remove(); }
       close();
-      var fTo = el("input", { type: "email", value: rw.settings.toEmail || "", "aria-label": "To", maxlength: "200", style: "width:100%" });
-      var fCc = el("input", { type: "text", value: rw.settings.ccEmail || "", "aria-label": "CC", maxlength: "400", style: "width:100%", placeholder: "Optional; separate several with commas" });
-      var fBcc = el("input", { type: "text", value: rw.settings.bccEmail || "", "aria-label": "BCC", maxlength: "400", style: "width:100%", placeholder: "Optional; hidden from the other recipients" });
+      var fTo = el("input", { type: "email", value: opts.to || "", "aria-label": "To", maxlength: "200", style: "width:100%" });
+      var fCc = el("input", { type: "text", value: opts.cc || "", "aria-label": "CC", maxlength: "400", style: "width:100%", placeholder: "Optional; separate several with commas" });
+      var fBcc = el("input", { type: "text", value: opts.bcc || "", "aria-label": "BCC", maxlength: "400", style: "width:100%", placeholder: "Optional; hidden from the other recipients" });
       var note = el("div", { class: "hint" });
-      function refreshNote() {
-        var toReeder = fTo.value.trim().toLowerCase() === String(rw.settings.toEmail || "").toLowerCase() && fTo.value.trim() !== "";
-        note.textContent = (waiting ? waiting + " member" + (waiting === 1 ? " has" : "s have") + " a change waiting to be reported. " : "No changes are waiting, so the email will say there were none. ") +
-          (toReeder ? "Sent to the saved Reeder address, so the members listed are marked as reported." : "This is not the saved Reeder address, so it is only a copy: no member is marked as reported.");
-      }
+      function refreshNote() { note.textContent = opts.noteFor ? opts.noteFor(fTo.value.trim()) : ""; }
       fTo.addEventListener("input", refreshNote); refreshNote();
+      var body = el("pre", { style: "white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:14px;background:#f6f7f9;border:1px solid #e3e6ea;border-radius:7px;padding:12px;margin:6px 0 0;max-height:40vh;overflow:auto" });
+      body.textContent = opts.text || "";
       var err = el("div", { class: "errors" });
       var send = el("button", { class: "btn primary", type: "button" }, ["Send"]);
       var cancel = el("button", { class: "btn", type: "button" }, ["Cancel"]);
       cancel.addEventListener("click", close);
       send.addEventListener("click", function () {
         send.disabled = true; err.textContent = "";
-        devApi("reeder_send_email", { to: fTo.value, cc: fCc.value, bcc: fBcc.value }).then(function (j) {
+        devApi(opts.action, Object.assign({ to: fTo.value, cc: fCc.value, bcc: fBcc.value }, opts.extra || {})).then(function (j) {
           send.disabled = false;
           if (j && j.ok) { close(); state.dev.rwNote = j.message || "Email sent."; applyDev(j, false); }
           else err.textContent = (j && j.error) || "The email could not be sent.";
         }).catch(function () { send.disabled = false; err.textContent = "Could not reach the server. Nothing was sent."; });
       });
-      var card = el("div", { class: "modal-body", style: "background:#fff;border-radius:10px;padding:18px;max-width:560px;width:92%;line-height:1.6" }, [
-        el("h3", { text: "Send Email", style: "margin:0 0 8px" }),
+      var card = el("div", { class: "modal-body", style: "background:#fff;border-radius:10px;padding:18px;max-width:760px;width:92%;max-height:90vh;overflow:auto;line-height:1.6" }, [
+        el("h3", { text: opts.title, style: "margin:0 0 8px" }),
         el("label", { class: "ctl stack" }, ["To", fTo]), el("label", { class: "ctl stack" }, ["CC", fCc]), el("label", { class: "ctl stack" }, ["BCC", fBcc]),
-        note, err, el("div", { class: "toolbar" }, [send, cancel])]);
+        el("div", {}, [el("b", { text: "Subject: " }), opts.subject || ""]), body, note, err, el("div", { class: "toolbar" }, [send, cancel])]);
       var overlay = el("div", { id: "reederSendModal", style: "position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:1000" }, [card]);
       overlay.addEventListener("click", function (e) { if (e.target === overlay) close(); });
       document.body.appendChild(overlay);
+    }
+    var rwSend = el("button", { class: "btn primary", type: "button" }, ["Send Email"]);
+    rwSend.addEventListener("click", function () {
+      var waiting = rw.members.filter(rwPending).length + (rw.queuedRemovals || []).length;
+      rwSend.disabled = true;
+      devApi("reeder_preview", {}).then(function (j) {
+        rwSend.disabled = false;
+        if (!(j && j.ok)) { rwSay("errors", (j && j.error) || "Could not prepare the email."); return; }
+        reederEmailDialog({ title: "Send Email", to: rw.settings.toEmail || "", cc: rw.settings.ccEmail || "", bcc: rw.settings.bccEmail || "", subject: j.subject, text: j.text, action: "reeder_send_email",
+          noteFor: function (toVal) {
+            var toReeder = toVal !== "" && toVal.toLowerCase() === String(rw.settings.toEmail || "").toLowerCase();
+            return (waiting ? waiting + " member" + (waiting === 1 ? " has" : "s have") + " a change waiting to be reported. " : "No changes are waiting, so the email says there were none. ") +
+              (toReeder ? "Sent to the saved Reeder address, so the members listed are marked as reported." : "This is not the saved Reeder address, so it is only a copy: no member is marked as reported.");
+          } });
+      }).catch(function () { rwSend.disabled = false; rwSay("errors", "Could not reach the server."); });
     });
     rwBox.appendChild(el("h4", { text: "Email to Reeder Chevrolet" }));
     rwBox.appendChild(el("label", { class: "ctl stack" }, ["Send to", rwTo]));
@@ -2641,8 +2654,20 @@
     else rwBox.appendChild(el("div", { class: "tablewrap" }, [tkEnhanceTable(runsTable(el("table", { class: "grid static" }, [
       el("thead", {}, [el("tr", {}, ["Ran at", "Run by", "Result", "Members reported", "Details", "How to correct", "Email", ""].map(function (h) { return el("th", { text: h }); }))]),
       el("tbody", {}, runs.map(function (r) {
-        var mailLink = "";
+        var mailLink = "", resendBtn = "";
         if (r.emailId) {
+          resendBtn = el("button", { class: "btn", type: "button", style: "margin-left:6px" }, ["Resend"]);
+          resendBtn.addEventListener("click", function () {
+            resendBtn.disabled = true;
+            devApi("email_log_get", { id: r.emailId }).then(function (j) {
+              resendBtn.disabled = false;
+              if (!(j && j.ok)) { window.alert((j && j.error) || "That email is no longer in the Email log."); return; }
+              var e = j.email;
+              reederEmailDialog({ title: "Resend email", to: e.to || "", cc: e.cc || "", bcc: e.bcc || "", subject: e.subject, text: e.body, action: "reeder_resend_logged", extra: { id: r.emailId },
+                noteFor: function () { return "Sent again exactly as it was (the text above). No member is marked as reported."; } });
+            }).catch(function () { resendBtn.disabled = false; window.alert("Could not reach the server."); });
+          });
+
           mailLink = el("button", { class: "btn", type: "button" }, ["View email"]);
           mailLink.addEventListener("click", function () {
             mailLink.disabled = true;
@@ -2652,23 +2677,11 @@
             }).catch(function () { mailLink.disabled = false; window.alert("Could not reach the server."); });
           });
         }
-        return el("tr", {}, [fmtDateTime(r.at), r.source === "cron" ? "Cron job" : "Site visit", statusText[r.status] || r.status, r.sent ? String(r.sent) : "", r.note || "", L.jobFix(r.status !== "failed", r.note)]
-          .map(function (c) { return el("td", { text: String(c) }); }).concat([el("td", {}, [mailLink]), deleteRunCell("reeder", r)]));
+        return el("tr", {}, [fmtDateTime(r.at), r.source === "cron" ? "Cron job" : (r.source === "manual" ? "Admin (resent)" : "Site visit"), statusText[r.status] || r.status, r.sent ? String(r.sent) : "", r.note || "", L.jobFix(r.status !== "failed", r.note)]
+          .map(function (c) { return el("td", { text: String(c) }); }).concat([el("td", {}, [mailLink, resendBtn]), deleteRunCell("reeder", r)]));
       }))
     ])), "reeder-runs")]));
-    var lastE = rw.lastEmails || {};
-    var rwResendTest = el("button", { class: "btn", type: "button" }, ["Resend last test"]);
-    if (!lastE.test) { rwResendTest.disabled = true; rwResendTest.title = "No test email has been sent yet."; }
-    else rwResendTest.title = "Sent " + fmtDateTime(lastE.test.at) + " to " + lastE.test.to;
-    rwResendTest.addEventListener("click", function () { rwCall("reeder_resend", { kind: "test" }, rwResendTest, "The last test email was sent again to the admin mailbox."); });
-    var rwResend = el("button", { class: "btn", type: "button" }, ["Resend last email to Reeder"]);
-    if (!lastE.reeder) { rwResend.disabled = true; rwResend.title = "No email has been sent to Reeder since this was added."; }
-    else rwResend.title = "Sent " + fmtDateTime(lastE.reeder.at) + " to " + lastE.reeder.to;
-    rwResend.addEventListener("click", function () {
-      if (!window.confirm("Send the last email to Reeder again (first sent " + fmtDateTime(lastE.reeder.at) + ") to " + lastE.reeder.to + "? It is sent exactly as before; no member's status changes.")) return;
-      rwCall("reeder_resend", { kind: "reeder" }, rwResend, "");
-    });
-    rwBox.appendChild(el("div", { class: "toolbar" }, [rwSend, rwResendTest, rwResend]));
+    rwBox.appendChild(el("div", { class: "toolbar" }, [rwSend]));
     if ((rw.queuedRemovals || []).length) rwBox.appendChild(el("div", { class: "hint", text: "Deleted from the program, waiting to be reported to Reeder in the next email: " + rw.queuedRemovals.join(", ") + "." }));
     rwBox.appendChild(rwMsg);
 

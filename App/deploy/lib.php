@@ -1562,7 +1562,6 @@ function membership_reeder_send_pending($allowEmpty = false, $toOverride = null,
         list($subject, $text) = membership_reeder_digest($set);
         $sent = membership_send_mail($to, $subject, $text, $cc, $bcc);
         if ($sent !== true) return 'The email could not be sent.';
-        membership_reeder_last_save($toReeder ? 'reeder' : 'test', $to, $cc, $bcc, $subject, $text);
         if (!$toReeder) return count($pending) + count($removed); // a copy sent elsewhere: nothing is marked as reported
         $file = membership_reeder_members_file();
         membership_with_lock($file, function () use ($file, $pending) {
