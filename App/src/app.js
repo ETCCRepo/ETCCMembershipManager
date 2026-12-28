@@ -2631,7 +2631,19 @@
           .map(function (c) { return el("td", { text: String(c) }); }).concat([el("td", {}, [mailLink]), deleteRunCell("reeder", r)]));
       }))
     ])), "reeder-runs")]));
-    rwBox.appendChild(el("div", { class: "toolbar" }, [rwTest, rwSend]));
+    var lastE = rw.lastEmails || {};
+    var rwResendTest = el("button", { class: "btn", type: "button" }, ["Resend last test"]);
+    if (!lastE.test) { rwResendTest.disabled = true; rwResendTest.title = "No test email has been sent yet."; }
+    else rwResendTest.title = "Sent " + fmtDateTime(lastE.test.at) + " to " + lastE.test.to;
+    rwResendTest.addEventListener("click", function () { rwCall("reeder_resend", { kind: "test" }, rwResendTest, "The last test email was sent again to the admin mailbox."); });
+    var rwResend = el("button", { class: "btn", type: "button" }, ["Resend last email to Reeder"]);
+    if (!lastE.reeder) { rwResend.disabled = true; rwResend.title = "No email has been sent to Reeder since this was added."; }
+    else rwResend.title = "Sent " + fmtDateTime(lastE.reeder.at) + " to " + lastE.reeder.to;
+    rwResend.addEventListener("click", function () {
+      if (!window.confirm("Send the last email to Reeder again (first sent " + fmtDateTime(lastE.reeder.at) + ") to " + lastE.reeder.to + "? It is sent exactly as before; no member's status changes.")) return;
+      rwCall("reeder_resend", { kind: "reeder" }, rwResend, "");
+    });
+    rwBox.appendChild(el("div", { class: "toolbar" }, [rwTest, rwSend, rwResendTest, rwResend]));
     if ((rw.queuedRemovals || []).length) rwBox.appendChild(el("div", { class: "hint", text: "Deleted from the program, waiting to be reported to Reeder in the next email: " + rw.queuedRemovals.join(", ") + "." }));
     rwBox.appendChild(rwMsg);
 

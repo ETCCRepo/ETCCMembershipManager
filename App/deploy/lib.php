@@ -1556,6 +1556,7 @@ function membership_reeder_send_pending($allowEmpty = false) {
         list($subject, $text) = membership_reeder_digest($set);
         $sent = membership_send_mail($set['toEmail'], $subject, $text, $set['ccEmail'], $set['bccEmail']);
         if ($sent !== true) return 'The email could not be sent.';
+        membership_reeder_last_save('reeder', $set['toEmail'], $set['ccEmail'], $set['bccEmail'], $subject, $text);
         $file = membership_reeder_members_file();
         membership_with_lock($file, function () use ($file, $pending) {
             $rows = membership_reeder_rows();

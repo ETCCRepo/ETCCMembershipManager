@@ -139,3 +139,41 @@ function membership_reeder_capture_streets($rawMembers) {
         });
     } catch (Throwable $e) { /* an address problem must never stop an import */ }
 }
+
+// ---- "Resend last email" on the Reeder card: the last test email and the last email to Reeder are kept (data/reeder-last-email.json)
+// so either can be sent again exactly as it was, to the same recipients. Resending changes no member's reported status.
+function membership_reeder_last_file() { return membership_data_dir() . '/reeder-last-email.json'; }
+
+function membership_reeder_last_save($kind, $to, $cc, $bcc, $subject, $body) {
+    $file = membership_reeder_last_file();
+    membership_with_lock($file, function () use ($file, $kind, $to, $cc, $bcc, $subject, $body) {
+        $d = membership_read_json($file, []);
+        if (!is_array($d)) $d = [];
+        $d[$kind] = ['at' => gmdate('c'), 'to' => (string)$to, 'cc' => (string)$cc, 'bcc' => (string)$bcc, 'subject' => (string)$subject, 'body' => (string)$body];
+        return membership_write_json($file, $d);
+    });
+}
+
+function membership_reeder_last_get($kind) {
+    $d = membership_read_json(membership_reeder_last_file(), []);
+    if (is_array($d) && is_array($d[$kind] ?? null)) return $d[$kind];
+    if ($kind === 'reeder') {
+        // Emails sent before this was recorded: take the newest successful email to the saved Reeder address from the Email log.
+        $to = membership_reeder_settings()['toEmail'];
+        $rows = membership_read_json(membership_email_log_file(), []);
+        if ($to !== '' && is_array($rows)) {
+            foreach (array_reverse($rows) as $r) {
+                if (!empty($r['ok']) && strcasecmp((string)($r['to'] ?? ''), $to) === 0 && (string)($r['body'] ?? '') !== '') {
+                    return ['at' => (string)($r['at'] ?? ''), 'to' => $to, 'cc' => (string)($r['cc'] ?? ''), 'bcc' => (string)($r['bcc'] ?? ''), 'subject' => (string)$r['subject'], 'body' => (string)$r['body']];
+                }
+            }
+        }
+    }
+    return null;
+}
+
+function membership_reeder_last_public() {
+    $out = [];
+    foreach (['test', 'reeder'] as $k) { $e = membership_reeder_last_get($k); $out[$k] = $e ? ['at' => $e['at'], 'to' => $e['to']] : null; }
+    return $out;
+}
