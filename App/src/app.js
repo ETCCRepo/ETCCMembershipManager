@@ -2557,7 +2557,18 @@
       var fCc = el("input", { type: "text", value: opts.cc || "", "aria-label": "CC", maxlength: "400", style: "width:100%", placeholder: "Optional; separate several with commas" });
       var fBcc = el("input", { type: "text", value: opts.bcc || "", "aria-label": "BCC", maxlength: "400", style: "width:100%", placeholder: "Optional; hidden from the other recipients" });
       var note = el("div", { class: "hint" });
-      function refreshNote() { note.textContent = opts.noteFor ? opts.noteFor(fTo.value.trim()) : ""; }
+      // Optional checkbox (Send Email): whether the members in the email are marked as reported to Reeder. It follows the To address
+      // (on only for the saved Reeder address) until the admin changes it by hand.
+      var chk = null, chkTouched = false;
+      if (opts.report) {
+        chk = el("input", { type: "checkbox", id: "reederReportChk" });
+        chk.checked = opts.report.defaultFor(fTo.value.trim());
+        chk.addEventListener("change", function () { chkTouched = true; refreshNote(); });
+      }
+      function refreshNote() {
+        if (chk && !chkTouched) chk.checked = opts.report.defaultFor(fTo.value.trim());
+        note.textContent = opts.noteFor ? opts.noteFor(fTo.value.trim(), chk ? chk.checked : null) : "";
+      }
       fTo.addEventListener("input", refreshNote); refreshNote();
       var body = el("pre", { style: "white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:14px;background:#f6f7f9;border:1px solid #e3e6ea;border-radius:7px;padding:12px;margin:6px 0 0;max-height:40vh;overflow:auto" });
       body.textContent = opts.text || "";
@@ -2567,7 +2578,7 @@
       cancel.addEventListener("click", close);
       send.addEventListener("click", function () {
         send.disabled = true; err.textContent = "";
-        devApi(opts.action, Object.assign({ to: fTo.value, cc: fCc.value, bcc: fBcc.value }, opts.extra || {})).then(function (j) {
+        devApi(opts.action, Object.assign({ to: fTo.value, cc: fCc.value, bcc: fBcc.value }, chk ? { report: chk.checked } : {}, opts.extra || {})).then(function (j) {
           send.disabled = false;
           if (j && j.ok) { close(); state.dev.rwNote = j.message || "Email sent."; applyDev(j, false); }
           else err.textContent = (j && j.error) || "The email could not be sent.";
@@ -2576,7 +2587,8 @@
       var card = el("div", { class: "modal-body", style: "background:#fff;border-radius:10px;padding:18px;max-width:760px;width:92%;max-height:90vh;overflow:auto;line-height:1.6" }, [
         el("h3", { text: opts.title, style: "margin:0 0 8px" }),
         el("label", { class: "ctl stack" }, ["To", fTo]), el("label", { class: "ctl stack" }, ["CC", fCc]), el("label", { class: "ctl stack" }, ["BCC", fBcc]),
-        el("div", {}, [el("b", { text: "Subject: " }), opts.subject || ""]), body, note, err, el("div", { class: "toolbar" }, [send, cancel])]);
+        el("div", {}, [el("b", { text: "Subject: " }), opts.subject || ""]), body,
+        chk ? el("label", { style: "display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600" }, [chk, opts.report.label]) : "", note, err, el("div", { class: "toolbar" }, [send, cancel])]);
       var overlay = el("div", { id: "reederSendModal", style: "position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:1000" }, [card]);
       overlay.addEventListener("click", function (e) { if (e.target === overlay) close(); });
       document.body.appendChild(overlay);
@@ -2589,10 +2601,10 @@
         rwSend.disabled = false;
         if (!(j && j.ok)) { rwSay("errors", (j && j.error) || "Could not prepare the email."); return; }
         reederEmailDialog({ title: "Send Email", to: rw.settings.toEmail || "", cc: rw.settings.ccEmail || "", bcc: rw.settings.bccEmail || "", subject: j.subject, text: j.text, action: "reeder_send_email",
-          noteFor: function (toVal) {
-            var toReeder = toVal !== "" && toVal.toLowerCase() === String(rw.settings.toEmail || "").toLowerCase();
+          report: { label: "Report these members to Reeder (mark them as reported)", defaultFor: function (toVal) { return toVal !== "" && toVal.toLowerCase() === String(rw.settings.toEmail || "").toLowerCase(); } },
+          noteFor: function (toVal, report) {
             return (waiting ? waiting + " member" + (waiting === 1 ? " has" : "s have") + " a change waiting to be reported. " : "No changes are waiting, so the email says there were none. ") +
-              (toReeder ? "Sent to the saved Reeder address, so the members listed are marked as reported." : "This is not the saved Reeder address, so it is only a copy: no member is marked as reported.");
+              (report ? "The members listed will be marked as reported, so they are not sent to Reeder again." : "No member will be marked as reported: they stay waiting for the next email to Reeder.");
           } });
       }).catch(function () { rwSend.disabled = false; rwSay("errors", "Could not reach the server."); });
     });

@@ -1544,7 +1544,7 @@ function membership_reeder_notify($memberNumber) {
 // Sends the summary email to the saved Reeder address and flags every member in it as reported (lastNotifiedAt), so they
 // are not sent again. Returns the number of members reported, or an error string. Sends nothing when no change is waiting.
 // $allowEmpty = true (the monthly job): send even when nothing changed, so Reeder is told there were no changes.
-function membership_reeder_send_pending($allowEmpty = false, $toOverride = null, $ccOverride = null, $bccOverride = null) {
+function membership_reeder_send_pending($allowEmpty = false, $toOverride = null, $ccOverride = null, $bccOverride = null, $markReported = null) {
     try {
         require_once __DIR__ . '/mailer.php';
         $set = membership_reeder_settings();
@@ -1554,6 +1554,7 @@ function membership_reeder_send_pending($allowEmpty = false, $toOverride = null,
         $cc = $ccOverride !== null ? (string)$ccOverride : $set['ccEmail'];
         $bcc = $bccOverride !== null ? (string)$bccOverride : $set['bccEmail'];
         $toReeder = $set['toEmail'] !== '' && strcasecmp($to, $set['toEmail']) === 0;
+        if ($markReported !== null) $toReeder = (bool)$markReported; // the dialog's "report to Reeder" choice overrides the address check
         if ($to === '') return 'Enter the Reeder email address and save it first.';
         $pending = [];
         foreach (membership_reeder_list() as $r) { if (membership_reeder_pending($r)) $pending[] = (string)$r['memberNumber']; }

@@ -225,10 +225,11 @@ if ($action === 'reeder_send_email') {
     }
     $cc = implode(', ', membership_dashmail_recipient_list($ccIn)); $bcc = implode(', ', membership_dashmail_recipient_list($bccIn));
     $savedTo = membership_reeder_settings()['toEmail'];
-    $r = membership_reeder_send_pending(true, $to, $cc, $bcc);
+    $mark = array_key_exists('report', $body) ? !empty($body['report']) : null; // the dialog's "report to Reeder" checkbox
+    $r = membership_reeder_send_pending(true, $to, $cc, $bcc, $mark);
     if (!is_int($r)) dev_out(422, ['ok' => false, 'error' => (string)$r]);
-    $toReeder = $savedTo !== '' && strcasecmp($to, $savedTo) === 0;
-    dev_out(200, array_merge(dev_status(), ['message' => 'Email sent to ' . $to . ($r ? ' with ' . $r . ' member' . ($r === 1 ? '' : 's') : ' (no changes were waiting)') . '. ' . ($toReeder ? 'Members in it are marked as reported to Reeder.' : 'It was not sent to the saved Reeder address, so no member was marked as reported.')]));
+    $toReeder = $mark !== null ? $mark : ($savedTo !== '' && strcasecmp($to, $savedTo) === 0);
+    dev_out(200, array_merge(dev_status(), ['message' => 'Email sent to ' . $to . ($r ? ' with ' . $r . ' member' . ($r === 1 ? '' : 's') : ' (no changes were waiting)') . '. ' . ($toReeder ? 'Members in it are marked as reported to Reeder.' : 'No member was marked as reported to Reeder.')]));
 }
 
 if ($action === 'reeder_preview') {
