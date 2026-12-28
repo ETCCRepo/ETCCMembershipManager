@@ -1589,7 +1589,7 @@ function membership_reeder_flag($memberNumber) {
         $rows = membership_reeder_rows();
         $found = false;
         foreach ($rows as &$r) {
-            if ((string)$r['memberNumber'] === $memberNumber) { $r['statusChangedAt'] = gmdate('c'); $found = true; }
+            if ((string)$r['memberNumber'] === $memberNumber) { $r['statusChangedAt'] = gmdate('c'); unset($r['lastNotifiedAt']); $found = true; } // clears "Notified Reeder": the member is listed again
         }
         unset($r);
         return $found ? (membership_write_json($file, $rows) ? true : false) : false;

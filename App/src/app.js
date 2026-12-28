@@ -2727,9 +2727,10 @@
             rwCall("reeder_member_set", { memberNumber: r.memberNumber, enrolled: false }, rm, r.name + " opted out.");
           });
         }
-        var notifyBtn = el("button", { class: "btn", type: "button" }, [rwPending(r) ? "Queued" : "Notify Reeder"]);
-        if (rwPending(r)) { notifyBtn.disabled = true; notifyBtn.title = "Already waiting for the next email to Reeder"; }
-        else notifyBtn.addEventListener("click", function () { rwCall("reeder_flag", { memberNumber: r.memberNumber }, notifyBtn, r.name + " will be included in the next email to Reeder."); });
+        // Always available: clears "Notified Reeder" and lists the member in the next email to Reeder again (so it can be re-sent).
+        var notifyBtn = el("button", { class: "btn", type: "button" }, ["Notify Reeder"]);
+        notifyBtn.title = rwPending(r) ? "Already waiting for the next email; pressing it again just clears Notified Reeder" : "Clears Notified Reeder and lists this member in the next email to Reeder again";
+        notifyBtn.addEventListener("click", function () { rwCall("reeder_flag", { memberNumber: r.memberNumber }, notifyBtn, r.name + " will be included in the next email to Reeder (Notified Reeder cleared)."); });
         return el("tr", {}, [r.name, r.email, r.memberNumber, fmtDateTime(r.addedAt), r.optedOutAt ? fmtDateTime(r.optedOutAt) : "", r.optedOutAt ? "Opted out" : "Opted in", r.statusChangedAt ? fmtDateTime(r.statusChangedAt) : "", r.lastNotifiedAt ? fmtDateTime(r.lastNotifiedAt) : "never"]
           .map(function (c) { return el("td", { text: String(c) }); }).concat([el("td", { class: "actions-cell" }, [notifyBtn, " ", rm, " ", rwDel])]));
       }))

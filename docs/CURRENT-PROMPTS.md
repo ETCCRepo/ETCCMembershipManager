@@ -12,3 +12,4 @@
 - 2026-12-28: Replace Send test to me / Send email to Reeder with one Send Email button (dialog with editable To, CC, BCC).
 - 2026-12-28: Send Email dialog shows the full email; remove the two Resend buttons; add a Resend button to each Reeder send-history row with View email (same body, editable To/CC/BCC).
 - 2026-12-28: Send Email dialog: checkbox for whether to report the members to Reeder (mark them as reported).
+- 2026-12-28: Members table: Notify Reeder button always available; pressing it clears Notified Reeder and re-queues the member so the email can be sent again.

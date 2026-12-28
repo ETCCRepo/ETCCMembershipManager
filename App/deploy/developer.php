@@ -262,7 +262,7 @@ if ($action === 'reeder_send') {
 
 if ($action === 'reeder_flag') {
     if (!membership_reeder_flag((string)($body['memberNumber'] ?? ''))) dev_out(404, ['ok' => false, 'error' => 'That member is not in the program.']);
-    dev_out(200, array_merge(dev_status(), ['message' => 'Member added to the next email to Reeder.']));
+    dev_out(200, array_merge(dev_status(), ['message' => 'Member added to the next email to Reeder (Notified Reeder cleared).']));
 }
 
 if ($action === 'send_member_email') {
