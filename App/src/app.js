@@ -2656,7 +2656,7 @@
       el("tbody", {}, runs.map(function (r) {
         var mailLink = "", resendBtn = "";
         if (r.emailId) {
-          resendBtn = el("button", { class: "btn", type: "button", style: "margin-left:6px" }, ["Resend"]);
+          resendBtn = el("button", { class: "btn", type: "button", style: "white-space:nowrap" }, ["Resend"]);
           resendBtn.addEventListener("click", function () {
             resendBtn.disabled = true;
             devApi("email_log_get", { id: r.emailId }).then(function (j) {
@@ -2668,7 +2668,7 @@
             }).catch(function () { resendBtn.disabled = false; window.alert("Could not reach the server."); });
           });
 
-          mailLink = el("button", { class: "btn", type: "button" }, ["View email"]);
+          mailLink = el("button", { class: "btn", type: "button", style: "white-space:nowrap" }, ["View email"]);
           mailLink.addEventListener("click", function () {
             mailLink.disabled = true;
             devApi("email_log_get", { id: r.emailId }).then(function (j) {
@@ -2678,7 +2678,7 @@
           });
         }
         return el("tr", {}, [fmtDateTime(r.at), r.source === "cron" ? "Cron job" : (r.source === "manual" ? "Admin (resent)" : "Site visit"), statusText[r.status] || r.status, r.sent ? String(r.sent) : "", r.note || "", L.jobFix(r.status !== "failed", r.note)]
-          .map(function (c) { return el("td", { text: String(c) }); }).concat([el("td", {}, [mailLink, resendBtn]), deleteRunCell("reeder", r)]));
+          .map(function (c) { return el("td", { text: String(c) }); }).concat([el("td", {}, [el("div", { style: "display:flex;gap:6px;flex-wrap:nowrap;align-items:center" }, [mailLink, resendBtn])]), deleteRunCell("reeder", r)]));
       }))
     ])), "reeder-runs")]));
     rwBox.appendChild(el("div", { class: "toolbar" }, [rwSend]));
