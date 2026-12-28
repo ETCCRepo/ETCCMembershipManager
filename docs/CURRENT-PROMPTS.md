@@ -6,3 +6,4 @@
 - 2026-12-21: /ETCCMMAll checkpoint and wrap-up done (live v2026.12.21.14.27).
 - 2026-12-22: Widen the Admin Email log so View is on screen, no horizontal scroll. Build and deploy.
 - 2026-12-22: /ETCCMMAll checkpoint and wrap-up done (live v2026.12.22.20.09).
+- 2026-12-28: Add CC and BCC email options to the Admin "Email to Reeder Chevrolet" settings (sent with the monthly/manual Reeder email). Build and deploy.

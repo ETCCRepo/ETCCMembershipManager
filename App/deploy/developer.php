@@ -198,7 +198,7 @@ if ($action === 'reeder_schedule_save') {
 }
 
 if ($action === 'reeder_settings_save') {
-    $err = membership_reeder_settings_save($body['toEmail'] ?? '', $body['subject'] ?? '', $body['body'] ?? '', array_key_exists('scheduleDay', $body) ? $body['scheduleDay'] : null);
+    $err = membership_reeder_settings_save($body['toEmail'] ?? '', $body['subject'] ?? '', $body['body'] ?? '', array_key_exists('scheduleDay', $body) ? $body['scheduleDay'] : null, array_key_exists('ccEmail', $body) ? $body['ccEmail'] : null, array_key_exists('bccEmail', $body) ? $body['bccEmail'] : null);
     if ($err !== '') dev_out(422, ['ok' => false, 'error' => $err]);
     dev_out(200, array_merge(dev_status(), ['message' => 'Reeder email settings saved.']));
 }

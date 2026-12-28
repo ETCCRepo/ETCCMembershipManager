@@ -1283,6 +1283,8 @@ function membership_reeder_settings() {
     if ($subject === '' || preg_match('/has\s+opted[- ]?in|signed\s+in/i', $subject)) $subject = 'Reeder Reward Program Monthly Updates';
     return [
         'toEmail' => (string)($d['toEmail'] ?? ''),
+        'ccEmail' => (string)($d['ccEmail'] ?? ''), // optional extra recipients, comma-separated
+        'bccEmail' => (string)($d['bccEmail'] ?? ''),
         // Automatic monthly send: day of the month (1-28), 0 = off. lastScheduledMonth is 'YYYY-MM' of the last run that was
         // completed; lastScheduledRun describes the latest attempt for the Admin screen.
         'scheduleDay' => (int)($d['scheduleDay'] ?? 0),
@@ -1297,7 +1299,7 @@ function membership_reeder_settings() {
 }
 
 // Returns '' on success or an error message. $scheduleDay = null keeps the saved day.
-function membership_reeder_settings_save($toEmail, $subject, $body, $scheduleDay = null) {
+function membership_reeder_settings_save($toEmail, $subject, $body, $scheduleDay = null, $cc = null, $bcc = null) {
     $toEmail = trim((string)$toEmail); $subject = trim((string)$subject); $body = (string)$body;
     if ($toEmail !== '' && !filter_var($toEmail, FILTER_VALIDATE_EMAIL)) return 'That is not a valid email address.';
     if ($subject === '' || strlen($subject) > 200) return 'Give the email a subject (up to 200 characters).';
@@ -1306,10 +1308,19 @@ function membership_reeder_settings_save($toEmail, $subject, $body, $scheduleDay
         $scheduleDay = (int)$scheduleDay;
         if ($scheduleDay < 0 || $scheduleDay > 28) return 'Choose a day from 1 to 28, or none.';
     }
+    // Cc / Bcc: one or more addresses separated by commas, spaces or semicolons; null keeps what is saved.
+    $lists = [];
+    foreach (['Cc' => $cc, 'Bcc' => $bcc] as $label => $raw) {
+        if ($raw === null) { $lists[$label] = null; continue; }
+        $bad = array_filter(preg_split('/[\s,;]+/', (string)$raw, -1, PREG_SPLIT_NO_EMPTY), function ($e) { return !filter_var($e, FILTER_VALIDATE_EMAIL); });
+        if ($bad) return $label . ' has an address that is not valid: ' . reset($bad);
+        $lists[$label] = implode(', ', membership_dashmail_recipient_list($raw));
+    }
     $file = membership_reeder_settings_file();
-    $ok = membership_with_lock($file, function () use ($file, $toEmail, $subject, $body, $scheduleDay) {
+    $ok = membership_with_lock($file, function () use ($file, $toEmail, $subject, $body, $scheduleDay, $lists) {
         $old = membership_reeder_settings();
         return membership_write_json($file, ['toEmail' => $toEmail, 'subject' => $subject, 'body' => $body, 'updatedAt' => gmdate('c'),
+            'ccEmail' => $lists['Cc'] ?? $old['ccEmail'], 'bccEmail' => $lists['Bcc'] ?? $old['bccEmail'],
             'scheduleDay' => $scheduleDay === null ? $old['scheduleDay'] : $scheduleDay,
             'lastScheduledMonth' => $old['lastScheduledMonth'], 'lastScheduledRun' => $old['lastScheduledRun']]) ? true : false;
     });
@@ -1539,7 +1550,7 @@ function membership_reeder_send_pending($allowEmpty = false) {
         $removed = membership_reeder_removed_rows();
         if (!$pending && !$removed && !$allowEmpty) return 'No status changes are waiting to be reported to Reeder.';
         list($subject, $text) = membership_reeder_digest($set);
-        $sent = membership_send_mail($set['toEmail'], $subject, $text);
+        $sent = membership_send_mail($set['toEmail'], $subject, $text, $set['ccEmail'], $set['bccEmail']);
         if ($sent !== true) return 'The email could not be sent.';
         $file = membership_reeder_members_file();
         membership_with_lock($file, function () use ($file, $pending) {

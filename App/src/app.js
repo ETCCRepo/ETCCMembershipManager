@@ -2538,13 +2538,15 @@
     if (state.dev.rwNote) { rwSay("success", state.dev.rwNote); state.dev.rwNote = ""; }
 
     var rwTo = el("input", { type: "email", value: rw.settings.toEmail || "", placeholder: "Email address to send to (e.g. rewards@reederchevy.com)", "aria-label": "Reeder email address", maxlength: "200", style: "width:100%;max-width:460px" });
+    var rwCc = el("input", { type: "text", value: rw.settings.ccEmail || "", placeholder: "Optional; separate several with commas", "aria-label": "Reeder email CC", maxlength: "400", style: "width:100%;max-width:460px" });
+    var rwBcc = el("input", { type: "text", value: rw.settings.bccEmail || "", placeholder: "Optional; hidden from the other recipients", "aria-label": "Reeder email BCC", maxlength: "400", style: "width:100%;max-width:460px" });
     var rwSubject = el("input", { type: "text", value: rw.settings.subject || "", "aria-label": "Email subject", maxlength: "200", style: "width:100%" });
     var rwBody = el("textarea", { "aria-label": "Email body template", rows: "12", maxlength: "5000", style: "width:100%;font-family:inherit;font-size:14px;padding:8px 10px;border:1px solid #e3e6ea;border-radius:7px" });
     rwBody.value = rw.settings.body || "";
     var rwDay = el("input", { type: "number", min: "1", max: "28", step: "1", placeholder: "Off", "aria-label": "Day of the month to send to Reeder automatically (1-28, blank for off)", style: "width:90px" });
     rwDay.value = rw.settings.scheduleDay ? String(rw.settings.scheduleDay) : "";
     var rwSave = el("button", { class: "btn primary", type: "button" }, ["Save email settings"]);
-    rwSave.addEventListener("click", function () { rwCall("reeder_settings_save", { toEmail: rwTo.value, subject: rwSubject.value, body: rwBody.value }, rwSave, "Reeder email settings saved."); });
+    rwSave.addEventListener("click", function () { rwCall("reeder_settings_save", { toEmail: rwTo.value, ccEmail: rwCc.value, bccEmail: rwBcc.value, subject: rwSubject.value, body: rwBody.value }, rwSave, "Reeder email settings saved."); });
     function rwPending(r) { return !!r.statusChangedAt && (!r.lastNotifiedAt || new Date(r.statusChangedAt) > new Date(r.lastNotifiedAt)); }
     var rwSend = el("button", { class: "btn", type: "button" }, ["Send email to Reeder"]);
     rwSend.addEventListener("click", function () {
@@ -2558,6 +2560,8 @@
     rwTest.addEventListener("click", function () { rwCall("reeder_test", {}, rwTest, "Test email sent to the admin mailbox (not to Reeder). Save first if you just changed the template."); });
     rwBox.appendChild(el("h4", { text: "Email to Reeder Chevrolet" }));
     rwBox.appendChild(el("label", { class: "ctl stack" }, ["Send to", rwTo]));
+    rwBox.appendChild(el("label", { class: "ctl stack" }, ["CC", rwCc]));
+    rwBox.appendChild(el("label", { class: "ctl stack" }, ["BCC", rwBcc]));
     rwBox.appendChild(el("label", { class: "ctl stack" }, ["Subject", rwSubject]));
     rwBox.appendChild(el("label", { class: "ctl stack" }, ["Message template", rwBody]));
     var rwSched = el("button", { class: "btn primary", type: "button" }, ["Save schedule"]);
