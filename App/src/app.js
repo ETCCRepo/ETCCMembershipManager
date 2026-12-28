@@ -2522,7 +2522,7 @@
     // Reeder Rewards: members who opted in, plus the email Reeder Chevrolet gets when one of them signs in
     // through their own access link / remembered browser (a shared-password sign-in does not say who it was).
     var rw = state.dev.reeder || { members: [], settings: { toEmail: "", subject: "", body: "" }, fields: {} };
-    var rwBox = el("div", { class: "panel pw-form wide xwide" }, [el("h3", { text: "Reeder Rewards" }),
+    var rwBox = el("div", { class: "panel pw-form wide xwide reeder-wide" }, [el("h3", { text: "Reeder Rewards" }),
       el("div", { class: "hint", text: "Members who opted in. When one signs in with their own access link or remembered browser, Reeder Chevrolet is emailed (at most once per member every 12 hours). A sign-in with the shared website password does not identify anyone, so it sends nothing." })]);
     var rwMsg = el("div", { class: "hint", role: "status" });
     function rwSay(cls, text) { rwMsg.className = cls; rwMsg.textContent = text; }
@@ -2707,7 +2707,7 @@
     var doubles = Object.keys(byHousehold).filter(function (k) { return byHousehold[k].length > 1; });
     if (doubles.length) rwBox.appendChild(el("div", { class: "errors", text: "⚠ More than one member enrolled in the same household: " + doubles.map(function (k) { return byHousehold[k].join(" and "); }).join("; ") + ". Opt one of each out." }));
     if (!rw.members.length) rwBox.appendChild(el("div", { class: "hint", text: "Nobody has opted in yet." }));
-    else rwBox.appendChild(el("div", { class: "tablewrap" }, [tkEnhanceTable(runsTable(el("table", { class: "grid static" }, [
+    else rwBox.appendChild(el("div", { class: "tablewrap" }, [tkEnhanceTable(runsTable(el("table", { class: "grid static nowrap-cells" }, [
       el("thead", {}, [el("tr", {}, ["Name", "Email", "Member #", "Opt-In", "Opt-Out", "Status", "Status Changed", "Notified Reeder", ""].map(function (h) { return el("th", { text: h }); }))]),
       el("tbody", {}, rw.members.map(function (r) {
         var rwDel = el("button", { class: "btn", type: "button" }, ["Delete"]);

@@ -424,3 +424,7 @@ table.grid td.frozen:nth-child(3), table.grid th.frozen:nth-child(3) { box-shado
 /* Email log: as wide as the page, with wrapping columns, so View is on screen without sideways scrolling. */
 .dev-view .panel.email-log-panel { max-width: 100%; }
 .dev-view .panel.email-log-panel table.grid.runs td.actions-cell { white-space: nowrap; width: 1%; }
+/* Reeder Rewards card: wide enough that the members table fits on single lines (wraps only on a narrow screen). */
+.dev-view .panel.pw-form.reeder-wide.collapsible { max-width: min(1600px, 100%); }
+.dev-view .panel table.grid.runs.nowrap-cells td { white-space: nowrap; overflow-wrap: normal; }
+@media (max-width: 1100px) { .dev-view .panel table.grid.runs.nowrap-cells td { white-space: normal; overflow-wrap: anywhere; } }
