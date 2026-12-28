@@ -9,3 +9,4 @@
 - 2026-12-28: Add CC and BCC email options to the Admin "Email to Reeder Chevrolet" settings (sent with the monthly/manual Reeder email). Build and deploy.
 - 2026-12-28: Reeder card: explicit Save email settings button next to the email fields, Save schedule next to the schedule. Add member name, mailing address, email, phone and member number to the email to Reeder (owner chose: keep street address for Reeder members only, server-only).
 - 2026-12-28: Leave "Send test to me" as it was (sample-data change reverted). Add Resend last test / Resend last email to Reeder buttons.
+- 2026-12-28: Replace Send test to me / Send email to Reeder with one Send Email button (dialog with editable To, CC, BCC).

@@ -1544,19 +1544,26 @@ function membership_reeder_notify($memberNumber) {
 // Sends the summary email to the saved Reeder address and flags every member in it as reported (lastNotifiedAt), so they
 // are not sent again. Returns the number of members reported, or an error string. Sends nothing when no change is waiting.
 // $allowEmpty = true (the monthly job): send even when nothing changed, so Reeder is told there were no changes.
-function membership_reeder_send_pending($allowEmpty = false) {
+function membership_reeder_send_pending($allowEmpty = false, $toOverride = null, $ccOverride = null, $bccOverride = null) {
     try {
         require_once __DIR__ . '/mailer.php';
         $set = membership_reeder_settings();
-        if ($set['toEmail'] === '') return 'Enter the Reeder email address and save it first.';
+        // $toOverride etc. = the Admin "Send Email" dialog. Members are marked as reported to Reeder only when the email goes to the
+        // saved Reeder address; sent anywhere else it is just a copy for someone to look at and nothing is marked.
+        $to = $toOverride !== null ? (string)$toOverride : $set['toEmail'];
+        $cc = $ccOverride !== null ? (string)$ccOverride : $set['ccEmail'];
+        $bcc = $bccOverride !== null ? (string)$bccOverride : $set['bccEmail'];
+        $toReeder = $set['toEmail'] !== '' && strcasecmp($to, $set['toEmail']) === 0;
+        if ($to === '') return 'Enter the Reeder email address and save it first.';
         $pending = [];
         foreach (membership_reeder_list() as $r) { if (membership_reeder_pending($r)) $pending[] = (string)$r['memberNumber']; }
         $removed = membership_reeder_removed_rows();
         if (!$pending && !$removed && !$allowEmpty) return 'No status changes are waiting to be reported to Reeder.';
         list($subject, $text) = membership_reeder_digest($set);
-        $sent = membership_send_mail($set['toEmail'], $subject, $text, $set['ccEmail'], $set['bccEmail']);
+        $sent = membership_send_mail($to, $subject, $text, $cc, $bcc);
         if ($sent !== true) return 'The email could not be sent.';
-        membership_reeder_last_save('reeder', $set['toEmail'], $set['ccEmail'], $set['bccEmail'], $subject, $text);
+        membership_reeder_last_save($toReeder ? 'reeder' : 'test', $to, $cc, $bcc, $subject, $text);
+        if (!$toReeder) return count($pending) + count($removed); // a copy sent elsewhere: nothing is marked as reported
         $file = membership_reeder_members_file();
         membership_with_lock($file, function () use ($file, $pending) {
             $rows = membership_reeder_rows();

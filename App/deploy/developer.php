@@ -215,6 +215,23 @@ if ($action === 'reeder_test') {
     dev_out(200, array_merge(dev_status(), ['message' => 'Test email sent to the admin mailbox (not to Reeder).']));
 }
 
+if ($action === 'reeder_send_email') {
+    // The one "Send Email" button: the summary email to the address, CC and BCC typed in its dialog (they start from the saved
+    // settings). Sent even when no change is waiting (it then says so). Marks members as reported only if it went to the saved
+    // Reeder address (see membership_reeder_send_pending).
+    $to = trim((string)($body['to'] ?? '')); $ccIn = trim((string)($body['cc'] ?? '')); $bccIn = trim((string)($body['bcc'] ?? ''));
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) dev_out(422, ['ok' => false, 'error' => 'Enter a valid To address.']);
+    foreach (['Cc' => $ccIn, 'Bcc' => $bccIn] as $lab => $raw) {
+        foreach (preg_split('/[\s,;]+/', $raw, -1, PREG_SPLIT_NO_EMPTY) as $a) { if (!filter_var($a, FILTER_VALIDATE_EMAIL)) dev_out(422, ['ok' => false, 'error' => $lab . ' has an address that is not valid: ' . $a]); }
+    }
+    $cc = implode(', ', membership_dashmail_recipient_list($ccIn)); $bcc = implode(', ', membership_dashmail_recipient_list($bccIn));
+    $savedTo = membership_reeder_settings()['toEmail'];
+    $r = membership_reeder_send_pending(true, $to, $cc, $bcc);
+    if (!is_int($r)) dev_out(422, ['ok' => false, 'error' => (string)$r]);
+    $toReeder = $savedTo !== '' && strcasecmp($to, $savedTo) === 0;
+    dev_out(200, array_merge(dev_status(), ['message' => 'Email sent to ' . $to . ($r ? ' with ' . $r . ' member' . ($r === 1 ? '' : 's') : ' (no changes were waiting)') . '. ' . ($toReeder ? 'Members in it are marked as reported to Reeder.' : 'It was not sent to the saved Reeder address, so no member was marked as reported.')]));
+}
+
 if ($action === 'reeder_resend') {
     // Sends the last test email (to the admin mailbox) or the last email to Reeder again, exactly as it was sent and to the same
     // recipients. No member is flagged or un-flagged: this only repeats a message.
