@@ -2695,7 +2695,7 @@
     var doubles = Object.keys(byHousehold).filter(function (k) { return byHousehold[k].length > 1; });
     if (doubles.length) rwBox.appendChild(el("div", { class: "errors", text: "⚠ More than one member enrolled in the same household: " + doubles.map(function (k) { return byHousehold[k].join(" and "); }).join("; ") + ". Opt one of each out." }));
     if (!rw.members.length) rwBox.appendChild(el("div", { class: "hint", text: "Nobody has opted in yet." }));
-    else rwBox.appendChild(el("div", { class: "tablewrap" }, [tkEnhanceTable(el("table", { class: "grid static" }, [
+    else rwBox.appendChild(el("div", { class: "tablewrap" }, [tkEnhanceTable(runsTable(el("table", { class: "grid static" }, [
       el("thead", {}, [el("tr", {}, ["Name", "Email", "Member #", "Opt-In", "Opt-Out", "Status", "Status Changed", "Notified Reeder", ""].map(function (h) { return el("th", { text: h }); }))]),
       el("tbody", {}, rw.members.map(function (r) {
         var rwDel = el("button", { class: "btn", type: "button" }, ["Delete"]);
@@ -2721,7 +2721,7 @@
         return el("tr", {}, [r.name, r.email, r.memberNumber, fmtDateTime(r.addedAt), r.optedOutAt ? fmtDateTime(r.optedOutAt) : "", r.optedOutAt ? "Opted out" : "Opted in", r.statusChangedAt ? fmtDateTime(r.statusChangedAt) : "", r.lastNotifiedAt ? fmtDateTime(r.lastNotifiedAt) : "never"]
           .map(function (c) { return el("td", { text: String(c) }); }).concat([el("td", { class: "actions-cell" }, [notifyBtn, " ", rm, " ", rwDel])]));
       }))
-    ]), "reeder-members")]));
+    ])), "reeder-members")]));
     var rwSearch = el("input", { type: "search", placeholder: "Add a member: search by name or member #…", "aria-label": "Search roster to add to the Reeder Rewards", style: "width:100%;max-width:360px" });
     var rwResults = el("div", { class: "tablewrap" });
     rwSearch.addEventListener("input", function () {
