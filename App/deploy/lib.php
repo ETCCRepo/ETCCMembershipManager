@@ -1493,8 +1493,8 @@ function membership_reeder_lists() {
     return [$in, $out];
 }
 
-function membership_reeder_digest($set, $sample = false) {
-    list($in, $out) = $sample ? membership_reeder_sample_lists() : membership_reeder_lists();
+function membership_reeder_digest($set) {
+    list($in, $out) = membership_reeder_lists();
     $inText = $in ? implode("\n", $in) : '  (none)';
     $outText = $out ? implode("\n", $out) : '  (none)';
     $body = (string)$set['body'];
@@ -1517,7 +1517,6 @@ function membership_reeder_digest($set, $sample = false) {
     $when = date('n/j/Y g:i A T');
     $subject = str_replace(["\r", "\n"], ' ', membership_reeder_render($set['subject'], ['firstName' => '', 'lastName' => ''], $when));
     $subject = str_replace('  ', ' ', $subject);
-    if ($sample) { $subject = '[SAMPLE DATA] ' . $subject; array_unshift($res, 'SAMPLE DATA: the people below are made up, to check the layout. Nothing was reported to Reeder.', ''); }
     return [$subject, implode("\n", $res)];
 }
 

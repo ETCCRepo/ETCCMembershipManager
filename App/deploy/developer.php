@@ -207,12 +207,11 @@ if ($action === 'reeder_test') {
     // Sends the summary email (every member who has opted in or out, filled into the template) to the admin mailbox
     // only -- never to Reeder -- so the wording and lists can be checked.
     $pending = array_filter(membership_reeder_list(), 'membership_reeder_pending');
-    $sample = !empty($body['sample']); // sample data when nothing is waiting
-    if (!$sample && !$pending && !membership_reeder_removed_rows()) dev_out(422, ['ok' => false, 'error' => 'No status changes are waiting to be reported to Reeder (every change has already been sent).']);
-    list($subject, $text) = membership_reeder_digest(membership_reeder_settings(), $sample);
+    if (!$pending && !membership_reeder_removed_rows()) dev_out(422, ['ok' => false, 'error' => 'No status changes are waiting to be reported to Reeder (every change has already been sent).']);
+    list($subject, $text) = membership_reeder_digest(membership_reeder_settings());
     $r = membership_send_mail(membership_mail_recipient(), $subject, $text);
     if ($r !== true) dev_out(500, ['ok' => false, 'error' => 'The test email could not be sent.']);
-    dev_out(200, array_merge(dev_status(), ['message' => 'Test email sent to the admin mailbox (not to Reeder)' . ($sample ? ', with made-up sample data.' : '.')]));
+    dev_out(200, array_merge(dev_status(), ['message' => 'Test email sent to the admin mailbox (not to Reeder).']));
 }
 
 if ($action === 'reeder_send') {

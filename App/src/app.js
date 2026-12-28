@@ -2557,15 +2557,7 @@
       rwCall("reeder_send", {}, rwSend, "");
     });
     var rwTest = el("button", { class: "btn", type: "button" }, ["Send test to me"]);
-    rwTest.addEventListener("click", function () {
-      var waiting = rw.members.filter(rwPending).length + (rw.queuedRemovals || []).length;
-      var sample = false;
-      if (!waiting) {
-        if (!window.confirm("No changes are waiting to be reported to Reeder, so there is nothing real to send. Send a test with made-up sample data instead? (It goes only to you, never to Reeder.)")) return;
-        sample = true;
-      }
-      rwCall("reeder_test", { sample: sample }, rwTest, "Test email sent to the admin mailbox (not to Reeder)" + (sample ? ", with made-up sample data" : "") + ". Save first if you just changed the template.");
-    });
+    rwTest.addEventListener("click", function () { rwCall("reeder_test", {}, rwTest, "Test email sent to the admin mailbox (not to Reeder). Save first if you just changed the template."); });
     rwBox.appendChild(el("h4", { text: "Email to Reeder Chevrolet" }));
     rwBox.appendChild(el("label", { class: "ctl stack" }, ["Send to", rwTo]));
     rwBox.appendChild(el("label", { class: "ctl stack" }, ["CC", rwCc]));
