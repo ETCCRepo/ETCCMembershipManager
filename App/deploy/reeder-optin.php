@@ -182,7 +182,8 @@ if ($token !== '') {
 }
 // Under every step: where to read about the program (only when the admin has uploaded a flyer) and when changes take effect.
 $flyer = membership_reeder_flyer_info();
-$html .= '<div style="margin-top:16px;font-size:13px;color:#555;text-align:center;line-height:1.6">' .
+$html .= '<div style="margin-top:16px;padding:10px 12px;border:1px solid #e3e6ea;border-radius:8px;background:#f6f7f9;font-size:13px;color:#333;line-height:1.5"><b>By opting in, you approve the ETCC sending the following to Reeder Chevrolet:</b><ol style="margin:6px 0 0 20px;padding:0"><li>Name</li><li>Address</li><li>Email</li><li>Phone</li><li>ETCC member number</li></ol></div>' .
+    '<div style="margin-top:12px;font-size:13px;color:#555;text-align:center;line-height:1.6">' .
     ($flyer ? '<div><b>Program details:</b> <a href="reeder-flyer.php" target="_blank" rel="noopener">View the Reeder Rewards flyer</a></div>' : '') .
     '<div>Changes are effective at the beginning of the next month.</div></div>';
 membership_reset_page($title, $sub, $html, [

@@ -14,3 +14,4 @@
 - 2026-12-28: Send Email dialog: checkbox for whether to report the members to Reeder (mark them as reported).
 - 2026-12-28: Members table: Notify Reeder button always available; pressing it clears Notified Reeder and re-queues the member so the email can be sent again.
 - 2026-12-28: Reeder opt-in page: admin can upload the Reeder Rewards flyer; opt-in page shows 'Program details' link to it and a note that changes are effective at the beginning of the next month.
+- 2026-12-28: Opt-in page states the member approves sending name, address, email, phone and ETCC member number to Reeder.
