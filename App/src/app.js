@@ -2565,7 +2565,15 @@
     rwBox.appendChild(el("label", { class: "ctl stack" }, ["Subject", rwSubject]));
     rwBox.appendChild(el("label", { class: "ctl stack" }, ["Message template", rwBody]));
     var rwSched = el("button", { class: "btn primary", type: "button" }, ["Save schedule"]);
-    rwSched.addEventListener("click", function () { rwCall("reeder_schedule_save", { scheduleDay: Number(rwDay.value) || 0 }, rwSched, "Schedule saved."); });
+    rwSched.addEventListener("click", function () {
+      // Saves the email settings above (to, CC, BCC, subject, message) too, so nothing typed on this card is lost.
+      rwSched.disabled = true; rwSay("hint", "Working…");
+      devApi("reeder_settings_save", { toEmail: rwTo.value, ccEmail: rwCc.value, bccEmail: rwBcc.value, subject: rwSubject.value, body: rwBody.value }).then(function (j) {
+        rwSched.disabled = false;
+        if (j && j.ok) rwCall("reeder_schedule_save", { scheduleDay: Number(rwDay.value) || 0 }, rwSched, "Email settings and schedule saved.");
+        else rwSay("errors", (j && j.error) || "Could not save the email settings, so the schedule was not saved either.");
+      }).catch(function () { rwSched.disabled = false; rwSay("errors", "Could not reach the server. Nothing was changed."); });
+    });
     rwBox.appendChild(el("label", { class: "ctl stack" }, ["Send to Reeder automatically on day of the month (1-28, blank = off)", el("div", { style: "display:flex;gap:8px;align-items:center" }, [rwDay, rwSched])]));
     (function () {
       var day = Number(rw.settings.scheduleDay) || 0, note;
