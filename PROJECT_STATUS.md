@@ -1,6 +1,6 @@
 # ETCC Membership Manager — Project Status
 
-**Last updated:** 2026-12-22 (thirteenth session) — Admin Email log fits the page without sideways scrolling. Checkpointed (live v2026.12.22.20.09, checkpoint `e216217`).
+**Last updated:** 2026-12-28 — Reeder Rewards work (Send Email dialog, history Resend, flyer, opt-in page notices). Checkpointed (live v2026.12.28.12.25, checkpoint `bd95353`).
 
 ## What this is
 
@@ -22,6 +22,18 @@ Membership dashboard + reports for the East Tennessee Corvette Club. Live locati
 - Import parsing runs in the browser (preview before anything is saved); the server re-validates and never stores raw CSV.
 
 ## Session log
+
+### 2026-12-28 — Reeder Rewards card and opt-in page
+
+All deployed (v2026.12.28.12.25). Tests: `npm test` 96 passed, Python 18 OK, `node test/php-undefined-check.js` clean (no PHP installed, so no real `php -l`). Not verified: nothing was clicked on the live Admin screen; no real email sent from the new dialog; layout changes not viewed.
+
+- **Email settings:** To, CC (`ccEmail`), BCC (`bccEmail`) in `data/reeder-settings.json`; "Save email settings" sits under the message template, "Save schedule" saves the day only.
+- **Digest content:** each member line now has name, member #, mailing address, email, phone. Street addresses are kept server-only in `data/reeder-addresses.json` for Reeder members (owner exception to the no-street rule; captured at the next daily sync via `membership_reeder_capture_streets`, so existing members show "street not on file yet" until then). `csvimport.js` carries `mailingLines`. A second PC needs "Run on another PC" re-run for the updated `csvimport.js`.
+- **Send Email (Admin > Reeder card):** one button replaces "Send test to me" / "Send email to Reeder". Dialog (`reederEmailDialog` in `app.js`) shows the full email, editable To/CC/BCC, and a "Report these members to Reeder" checkbox (defaults on only when To = saved Reeder address). Server: `reeder_preview`, `reeder_send_email` (`membership_reeder_send_pending($allowEmpty,$to,$cc,$bcc,$markReported)`). Sends even when nothing is waiting.
+- **History:** "Resend" beside "View email" on each send-history row (`reeder_resend_logged`): same logged subject/text, editable recipients, marks nobody. Caveat: the Email log redacts card-like numbers/secret links. The earlier "resend last" buttons and `membership_reeder_last_*` helpers were removed.
+- **Members table:** fits the card (`runsTable` + `nowrap-cells`, card widened via `.reeder-wide`); "Notify Reeder" always available and clears "Notified Reeder" (`membership_reeder_flag` unsets `lastNotifiedAt`) so the member is re-sent.
+- **Opt-in page (`reeder-optin.php`):** admin-uploaded flyer (`reeder_flyer_upload/clear`, helpers in `lib-extra.php`, served by public `reeder-flyer.php`, PDF/PNG/JPG up to 8 MB, type checked by magic bytes); above the buttons: consent list (name, address, email, phone, member #), "Program details" flyer link, "Changes are effective at the beginning of the next month."
+- **Open / owner actions:** upload the flyer in Admin; update the ClubExpress page links (owner edits that page; replacement snippet was given in chat); confirm CC/BCC now persist; owner should try a real send/resend. The 12/28 automatic Reeder email (4 members) went out before CC/BCC existed.
 
 ### 2026-12-22 (thirteenth session) — Email log width
 
